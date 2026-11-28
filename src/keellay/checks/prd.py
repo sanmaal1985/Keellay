@@ -3,15 +3,13 @@
 An area is a `###` heading under `## Areas`; its lines are top-level list items (`- Status: planned`). The In / Out
 line starts with `In:` (`- In: manual entry. Out: bank import.`). The status is the first word of its line, so a
 dropped area keeps its reason after it. Measure is optional at level light. Archived plans are history and are not
-checked. A project without a PRD file has nothing to check here. With git history, an area the PRD once had is still
-there.
+checked. A project without a PRD file has nothing to check here.
 """
 
 import re
 
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact
-from keellay.checks.history import History
 from keellay.checks.markdown import section, without_code_blocks
 from keellay.checks.source import Source
 from keellay.paths import Project
@@ -24,7 +22,7 @@ _LINE = re.compile(r"^[-*+]\s+(Outcome|Measure|In(?:\s*/\s*Out)?|Status)\s*:(.*)
 _REFERENCE = re.compile(rf"(?<![A-Za-z0-9-]){AREA_ID}(?![A-Za-z0-9-])")
 
 
-def check(project: Project, artifacts: list[Artifact], source: Source, history: History | None = None) -> list[Finding]:
+def check(project: Project, artifacts: list[Artifact], source: Source) -> list[Finding]:
     prd = next((artifact for artifact in artifacts if artifact.kind == "prd"), None)
     if prd is None:
         return []
@@ -33,26 +31,7 @@ def check(project: Project, artifacts: list[Artifact], source: Source, history: 
     for plan in artifacts:
         if plan.kind == "change" and not plan.archived:
             findings += _references(plan, source.read(plan.file), areas)
-    if history is not None:
-        findings += _removed_areas(prd, areas, history)
     return findings
-
-
-def _removed_areas(prd: Artifact, areas: set[str], history: History) -> list[Finding]:
-    """An area an earlier commit had and the PRD no longer has: an area is dropped with its reason, never removed, so
-    that plans and ideas that name it keep their meaning."""
-    earlier: set[str] = set()
-    for text in history.versions(prd.file):
-        earlier |= _areas(prd, text, ())[0]
-    return [
-        _finding(
-            prd,
-            None,
-            f"{area} was an area of the PRD in an earlier commit and is gone; an area is set `dropped` with its "
-            f"reason, never removed",
-        )
-        for area in sorted(earlier - areas)
-    ]
 
 
 def _areas(prd: Artifact, text: str, required: tuple[str, ...]) -> tuple[set[str], list[Finding]]:

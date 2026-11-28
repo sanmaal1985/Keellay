@@ -1,4 +1,4 @@
-"""Scenarios of REQ-check-017, REQ-check-020, REQ-check-021 and the git inputs of REQ-check-008 as tests: the commits
+"""Scenarios of REQ-check-017, REQ-check-018, REQ-check-019 and the git inputs of REQ-check-008 as tests: the commits
 after a base, the branch and the message file, the `branch` check and the fix lines of the `commits` check."""
 
 import json
@@ -105,7 +105,7 @@ def test_message_file_that_cannot_be_read(capsys, monkeypatch, project):
     assert code == 2 and out["status"] == "error" and "no-such-file.txt" in out["message"]
 
 
-# REQ-check-020
+# REQ-check-018
 
 
 def test_branch_names_a_change_that_does_not_exist(capsys, monkeypatch, project):
@@ -163,7 +163,7 @@ def test_changes_section_outside_the_root(capsys, monkeypatch, project):
     assert found(out, "branch") == []
 
 
-# REQ-check-021
+# REQ-check-019
 
 
 def test_fix_without_the_lines(capsys, monkeypatch, project):

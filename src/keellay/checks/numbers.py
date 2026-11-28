@@ -1,14 +1,12 @@
 """Check `numbers`: a number belongs to one change, idea, ADR or lesson, and a requirement ID to one requirement of
-its spec, with the spec's prefix; with git history, a requirement ID removed from its spec is never used again."""
+its spec, with the spec's prefix."""
 
 import re
 from collections import defaultdict
 
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact
-from keellay.checks.history import History, removed
 from keellay.checks.markdown import without_code_blocks
-from keellay.checks.requirements import parse
 from keellay.checks.source import Source
 
 CHECK = "numbers"
@@ -16,47 +14,8 @@ NUMBERED_KINDS = ("change", "idea", "adr", "lesson")
 REQUIREMENT = re.compile(r"^#{2,6}\s+(REQ-[A-Za-z0-9-]+?)(?::|\s|$)")
 
 
-def check(artifacts: list[Artifact], source: Source, history: History | None = None) -> list[Finding]:
-    findings = _shared_numbers(artifacts) + _requirement_ids(artifacts, source)
-    if history is not None:
-        findings += _reused_requirement_ids(artifacts, source, history)
-    return findings
-
-
-def _reused_requirement_ids(artifacts: list[Artifact], source: Source, history: History) -> list[Finding]:
-    """A requirement ID that an earlier commit of its spec had and a later one removed, in the spec or added by an
-    open change's delta: a reader of the history would take the new requirement for the old one."""
-    findings = []
-    specs = {artifact.name_id: artifact for artifact in artifacts if artifact.kind == "spec"}
-    gone = {
-        name: removed([{requirement.id for requirement in parse(text)} for text in history.versions(spec.file)])
-        for name, spec in specs.items()
-    }
-    for name, spec in specs.items():
-        for requirement in parse(source.read(spec.file)):
-            if requirement.id in gone[name]:
-                findings.append(_reused(spec, requirement.line, requirement.id, spec.file))
-    for delta in artifacts:
-        if delta.kind != "delta" or delta.archived or delta.meta is None:
-            continue
-        capability = delta.meta.get("capability") or delta.name_id
-        target = specs.get(capability)
-        if target is None:
-            continue
-        for requirement in parse(source.read(delta.file)):
-            if requirement.section == "ADDED" and requirement.id in gone[capability]:
-                findings.append(_reused(delta, requirement.line, requirement.id, target.file))
-    return findings
-
-
-def _reused(artifact: Artifact, line: int, requirement: str, spec: str) -> Finding:
-    return Finding(
-        CHECK,
-        "error",
-        artifact.file,
-        line,
-        f"{requirement} was removed from {spec} in an earlier commit; a requirement ID is never used again",
-    )
+def check(artifacts: list[Artifact], source: Source) -> list[Finding]:
+    return _shared_numbers(artifacts) + _requirement_ids(artifacts, source)
 
 
 def _number(artifact: Artifact) -> str | None:

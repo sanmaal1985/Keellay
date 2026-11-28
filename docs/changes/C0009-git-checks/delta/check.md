@@ -78,9 +78,8 @@ message that names the problem and no findings, and exit with code 2.
 The CLI shall take the commits of the work from `--base <ref>` (the commits reachable from HEAD and not from the
 ref), the branch from `--branch <name>` or else from the current branch of the repository, and the pull request's
 title and description from `--message <file>` (the first line is the title, the lines after it the description); a
-check whose input is not given, or that needs git history in a project root that is not in a git repository, shall be
-skipped without a finding, except that `--base` given there is an error (REQ-check-008); in a shallow repository the checks that need git history shall be skipped, and the CLI
-shall report it once, as a `history` warning that names the checks it skipped.
+check whose input is not given, or that needs git in a project root that is not in a git repository, shall be skipped
+without a finding, except that `--base` given there is an error (REQ-check-008).
 
 #### Scenario: no inputs given
 
@@ -95,50 +94,7 @@ shall report it once, as a `history` warning that names the checks it skipped.
 - WHEN `keellay check` runs
 - THEN the status is `ok` for artifacts that follow their formats
 
-#### Scenario: shallow repository
-
-- GIVEN a project in a shallow clone of a git repository
-- WHEN `keellay check` runs
-- THEN there is one `history` warning that names `numbers` and `prd`
-- AND there is no `numbers` or `prd` finding drawn from git history
-
-### REQ-check-018: Requirement IDs not reused
-
-Where the project root is in a git repository, the CLI shall report, as check `numbers`, a requirement ID that a
-living spec has, or that an open change's delta adds, while an earlier commit of that spec's file had it and a later
-commit removed it.
-
-#### Scenario: removed ID added again
-
-- GIVEN a spec `check` whose git history has a commit with `REQ-check-003` and a later commit without it, and an
-  open change whose delta has `REQ-check-003` under ADDED
-- WHEN `keellay check` runs
-- THEN there is a `numbers` error for the delta that names `REQ-check-003`
-
-#### Scenario: ID that was never removed
-
-- GIVEN a spec whose git history has `REQ-check-003` in every commit since it was added
-- WHEN `keellay check` runs
-- THEN there is no `numbers` finding for `REQ-check-003`
-
-### REQ-check-019: PRD area removed
-
-Where the project root is in a git repository, the CLI shall report, as check `prd`, an area ID that a commit in the
-history of the PRD file had as an area heading under `## Areas` and the PRD no longer has.
-
-#### Scenario: area deleted instead of dropped
-
-- GIVEN a PRD whose git history has an area `PRD-export`, and a PRD that no longer has it
-- WHEN `keellay check` runs
-- THEN there is a `prd` error for the PRD that names `PRD-export`
-
-#### Scenario: area dropped
-
-- GIVEN a PRD whose area `PRD-export` has `Status: dropped`
-- WHEN `keellay check` runs
-- THEN there is no `prd` finding for `PRD-export`
-
-### REQ-check-020: Branch and change
+### REQ-check-018: Branch and change
 
 When the branch is known and is not `main` or `master`, the CLI shall report, as check `branch`, a branch name that is
 neither `<type>/<change ID>` nor `<type>/<topic>` with a type of `feat`, `fix`, `docs`, `ci`, `chore`, `refactor` or
@@ -172,7 +128,7 @@ change ID.
 - WHEN `keellay check --branch feat/C0042-x` runs
 - THEN there is no `branch` finding
 
-### REQ-check-021: Fix commit lines
+### REQ-check-019: Fix commit lines
 
 When `--base` is given and the branch's type is `fix`, the CLI shall report, as check `commits`, a branch none of
 whose commits after the base has the lines `Current:`, `Expected:` and `Unchanged:`, each followed by text, in its
@@ -190,7 +146,7 @@ message body.
 - WHEN `keellay check --base main` runs
 - THEN there is no `commits` finding
 
-### REQ-check-022: Project policy for commits and the pull request
+### REQ-check-020: Project policy for commits and the pull request
 
 Where a key under `[check]` in `.keellay/config.toml` is true, the CLI shall report the rule it turns on; each is off
 when not set:

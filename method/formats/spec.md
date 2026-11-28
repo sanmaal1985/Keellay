@@ -77,6 +77,6 @@ What the system does now, one file per capability.
 
 `keellay check`: front matter; one index row per spec; IDs are unique and use the spec's prefix; every requirement
 has a statement with "shall" and at least one scenario with a WHEN and a THEN line; at strict, every requirement has
-a "Verified by" line whose test files exist. With git history: an ID that an earlier commit of the spec had and a
-later one removed is not in the spec again, nor under ADDED in an open change's delta (in a shallow clone this is
-skipped with a `history` warning).
+a "Verified by" line whose test files exist. That an ID is not reused after its requirement was removed is checked by
+review, not by `keellay check`: the spec no longer holds the removed ID, and reading it back from git history costs
+more than it finds.

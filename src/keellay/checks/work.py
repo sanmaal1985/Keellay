@@ -32,7 +32,6 @@ class Message:
 
 @dataclass(frozen=True)
 class Work:
-    in_git: bool = False  # the project root is in a git repository that git can read
     base: str | None = None
     commits: tuple[Commit, ...] | None = None  # None when no base was given
     branch: str | None = None
@@ -49,7 +48,7 @@ def read_work(root: Path, in_git: bool, base: str | None, branch: str | None, me
     if branch is None and in_git:
         branch = _current_branch(root)
     message = _message(message_file) if message_file is not None else None
-    return Work(in_git=in_git, base=base, commits=commits, branch=branch, message=message)
+    return Work(base=base, commits=commits, branch=branch, message=message)
 
 
 def _commits(root: Path, base: str) -> tuple[Commit, ...]:
