@@ -71,7 +71,8 @@ The CLI shall take the commits of the work from `--base <ref>` (the commits reac
 ref), the branch from `--branch <name>` or else from the current branch of the repository, and the pull request's
 title and description from `--message <file>` (the first line is the title, the lines after it the description); a
 check whose input is not given, or that needs git history in a project root that is not in a git repository, shall be
-skipped without a finding.
+skipped without a finding; in a shallow repository the checks that need git history shall be skipped, and the CLI
+shall report it once, as a `history` warning that names the checks it skipped.
 
 #### Scenario: no inputs given
 
@@ -85,6 +86,13 @@ skipped without a finding.
 - GIVEN a project root that is not in a git repository
 - WHEN `keellay check` runs
 - THEN the status is `ok` for artifacts that follow their formats
+
+#### Scenario: shallow repository
+
+- GIVEN a project in a shallow clone of a git repository
+- WHEN `keellay check` runs
+- THEN there is one `history` warning that names `numbers` and `prd`
+- AND there is no `numbers` or `prd` finding drawn from git history
 
 ### REQ-check-018: Requirement IDs not reused
 
@@ -126,13 +134,14 @@ history of the PRD file had as an area heading under `## Areas` and the PRD no l
 
 When the branch is known and is not `main` or `master`, the CLI shall report, as check `branch`, a branch name that is
 neither `<type>/<change ID>` nor `<type>/<topic>` with a type of `feat`, `fix`, `docs`, `ci`, `chore`, `refactor` or
-`test`, and a branch `<type>/<change ID>` whose change ID is not a change of the project, open or archived; at
-severity advice at level light, warning at level standard and error at level strict; where the project's `changes`
-section is outside its root, the CLI shall not check the change ID.
+`test`, and a branch `<type>/<change ID>` whose change ID has no change plan, open or archived; at severity advice at
+level light, warning at level standard and error at level strict; where the project's `changes` section is outside its
+root, or holds no change plan, open or archived, the project's plans live elsewhere and the CLI shall not check the
+change ID.
 
 #### Scenario: branch names a change that does not exist
 
-- GIVEN level strict and no change `C0042-x`, open or archived
+- GIVEN level strict, a change `C0041-y` with a plan, and no change `C0042-x`, open or archived
 - WHEN `keellay check --branch feat/C0042-x` runs
 - THEN there is a `branch` error that names `C0042-x`
 
@@ -146,6 +155,13 @@ section is outside its root, the CLI shall not check the change ID.
 #### Scenario: branch without a change
 
 - WHEN `keellay check --branch ci/ci-ok` runs
+- THEN there is no `branch` finding
+
+#### Scenario: plans in another repository
+
+- GIVEN level strict, and a `changes` section that holds the folder `C0041-y` with a delta and no change plan, open
+  or archived
+- WHEN `keellay check --branch feat/C0042-x` runs
 - THEN there is no `branch` finding
 
 ### REQ-check-021: Fix commit lines
