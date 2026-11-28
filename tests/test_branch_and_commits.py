@@ -118,7 +118,7 @@ def test_branch_names_a_change_that_does_not_exist(capsys, monkeypatch, project)
     write(project, "docs/changes/README.md", "# Changes\n\n| ID | Title | Path | Status |\n|---|---|---|---|\n")
     _, out = run_check(project, capsys, monkeypatch, "--branch", "feat/C0042-x")
     [finding] = found(out, "branch")
-    assert finding["severity"] == "error" and "C0042-x" in finding["message"]
+    assert finding["severity"] == "warning" and "C0042-x" in finding["message"]
     assert finding["file"] == "docs/changes"
 
 
@@ -130,12 +130,14 @@ def test_branch_names_an_open_or_archived_change(capsys, monkeypatch, project, f
     assert found(out, "branch") == []
 
 
-@pytest.mark.parametrize(("level", "severity"), [("light", "advice"), ("standard", "warning"), ("strict", "error")])
+@pytest.mark.parametrize(("level", "severity"), [("light", "advice"), ("standard", "warning"), ("strict", "warning")])
 def test_severity_by_level(capsys, monkeypatch, project, level, severity):
+    # Never an error: a project with its own branch names is not stopped while the pattern cannot be configured.
     set_level(project, level)
-    _, out = run_check(project, capsys, monkeypatch, "--branch", "work-in-progress")
+    code, out = run_check(project, capsys, monkeypatch, "--branch", "work-in-progress")
     [finding] = found(out, "branch")
     assert finding["severity"] == severity and "work-in-progress" in finding["message"]
+    assert code == 0
 
 
 @pytest.mark.parametrize("branch", ["ci/ci-ok", "main", "master", "docs/0007-old-number-form"])

@@ -97,22 +97,22 @@ except that `--base` given there is an error (REQ-check-008).
 When the branch is known and is not `main` or `master`, the CLI shall report, as check `branch`, a branch name that is
 neither `<type>/<change ID>` nor `<type>/<topic>` with a type of `feat`, `fix`, `docs`, `ci`, `chore`, `refactor` or
 `test`, and a branch `<type>/<change ID>` whose change ID has no change plan, open or archived; at severity advice at
-level light, warning at level standard and error at level strict; where the project's `changes` section is outside its
-root, or holds no change plan, open or archived, the project's plans live elsewhere and the CLI shall not check the
-change ID.
+level light and warning at levels standard and strict, never an error, since a project cannot yet set its own branch
+pattern; where the project's `changes` section is outside its root, or holds no change plan, open or archived, the
+project's plans live elsewhere and the CLI shall not check the change ID.
 
 #### Scenario: branch names a change that does not exist
 
 - GIVEN level strict, a change `C0041-y` with a plan, and no change `C0042-x`, open or archived
 - WHEN `keellay check --branch feat/C0042-x` runs
-- THEN there is a `branch` error that names `C0042-x`
+- THEN there is a `branch` warning that names `C0042-x`
 
 #### Scenario: severity by level
 
 - GIVEN a branch `work-in-progress`
 - WHEN `keellay check` runs at level light
 - THEN there is a `branch` advice that names `work-in-progress`
-- AND at level standard it is a warning
+- AND at levels standard and strict it is a warning, and the exit code is 0
 
 #### Scenario: branch without a change
 

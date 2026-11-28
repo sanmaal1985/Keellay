@@ -1,8 +1,9 @@
 """The `branch` check: a branch is named `<type>/<change ID>` or `<type>/<topic>`, and the change it names exists.
 
-The severity follows the level, since a light project may not keep changes for all its work. A `changes` section that
-holds no change plan keeps its plans in another repository, as one outside the root does, so a change ID is not looked
-up there: its changes may have a folder only when they have a delta.
+The severity follows the level, since a light project may not keep changes for all its work, but stays a warning at
+level strict while the pattern cannot be configured. A `changes` section that holds no change plan keeps its plans in
+another repository, as one outside the root does, so a change ID is not looked up there: its changes may have a folder
+only when they have a delta.
 """
 
 import re
@@ -14,7 +15,9 @@ from keellay.paths import Project
 CHECK = "branch"
 TYPES = ("feat", "fix", "docs", "ci", "chore", "refactor", "test")
 DEFAULT_BRANCHES = ("main", "master")
-SEVERITY = {"light": "advice", "standard": "warning", "strict": "error"}
+# Never an error while the pattern is fixed: a project that names its branches otherwise would be stopped on every
+# commit at level strict, with no way to say what its pattern is.
+SEVERITY = {"light": "advice", "standard": "warning", "strict": "warning"}
 _BRANCH = re.compile(rf"^({'|'.join(TYPES)})/(.+)$")
 _CHANGE_ID = re.compile(r"^C\d{4,}-[a-z0-9]+(?:-[a-z0-9]+)*$")
 _TOPIC = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
