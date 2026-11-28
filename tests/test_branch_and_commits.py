@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from keellay.checks import work
 from keellay.checks.work import read_work
 from keellay.cli import main
 from tests.helpers import add_constitution
@@ -276,6 +277,15 @@ def commit_from_file(root: Path, message: str, newline: str = "\n") -> None:
         "-F",
         str(path),
     )
+
+
+def test_log_that_does_not_split_into_whole_commits(capsys, monkeypatch, project):
+    def broken_git(root, *args):
+        return "0123abc\n" if args[0] == "rev-parse" else "a\0b\0"
+
+    monkeypatch.setattr(work, "_git", broken_git)
+    code, out = run_check(project, capsys, monkeypatch, "--base", "main")
+    assert code == 2 and out["status"] == "error" and "git log" in out["message"]
 
 
 @pytest.mark.parametrize("odd", ["\x1e", "\x1f", "\x1e\x1f"])

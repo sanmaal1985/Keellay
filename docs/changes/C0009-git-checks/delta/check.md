@@ -79,7 +79,7 @@ The CLI shall take the commits of the work from `--base <ref>` (the commits reac
 ref), the branch from `--branch <name>` or else from the current branch of the repository, and the pull request's
 title and description from `--message <file>` (the first line is the title, the lines after it the description); a
 check whose input is not given, or that needs git history in a project root that is not in a git repository, shall be
-skipped without a finding; in a shallow repository the checks that need git history shall be skipped, and the CLI
+skipped without a finding, except that `--base` given there is an error (REQ-check-008); in a shallow repository the checks that need git history shall be skipped, and the CLI
 shall report it once, as a `history` warning that names the checks it skipped.
 
 #### Scenario: no inputs given
