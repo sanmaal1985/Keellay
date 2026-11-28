@@ -8,6 +8,7 @@ from typing import Any
 from keellay import __version__
 from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
+from keellay.checks.work import read_work
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, ConfigError, find_root, load_project
 
@@ -58,14 +59,14 @@ def _paths() -> int:
     return EXIT_OK
 
 
-def _check(staged: bool) -> int:
+def _check(args: argparse.Namespace) -> int:
     def error(message: str) -> int:
         _emit({"command": "check", "status": "error", "message": message})
         return EXIT_CONFIG_ERROR
 
     source: Source
     try:
-        if staged:
+        if args.staged:
             root = find_root()
             if not is_git_repository(root):
                 return error("--staged needs a git repository")
@@ -75,7 +76,8 @@ def _check(staged: bool) -> int:
         else:
             project = load_project()
             source = WorkingTree(project.root)
-        findings = run_checks(project, source)
+        work = read_work(project.root, is_git_repository(project.root), args.base, args.branch, args.message)
+        findings = run_checks(project, source, work)
     except ConfigError as problem:
         return error(str(problem))
     except RuntimeError as problem:  # git failed while reading the index
@@ -104,6 +106,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("paths", help="Show the project's root, level and where each artifact section lives.")
     check = commands.add_parser("check", help="Check the project's artifacts against their formats.")
     check.add_argument("--staged", action="store_true", help="Check the files as staged in git, for a pre-commit hook.")
+    check.add_argument("--base", metavar="REF", help="Check the commits reachable from HEAD and not from this ref.")
+    check.add_argument("--branch", metavar="NAME", help="The branch of the work; by default the checked-out branch.")
+    check.add_argument(
+        "--message", metavar="FILE", help="The pull request's title (first line) and description (the rest)."
+    )
     for name, summary in PLANNED.items():
         commands.add_parser(name, help=f"(not implemented) {summary}")
     return parser
@@ -116,5 +123,5 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "paths":
         return _paths()
     if args.command == "check":
-        return _check(args.staged)
+        return _check(args)
     return _planned(args.command)

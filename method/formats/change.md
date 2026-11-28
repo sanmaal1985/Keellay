@@ -134,5 +134,7 @@ Open changes. Closed and dropped ones are in `archive/`.
 
 `keellay check`: front matter fields and values; status matches the index row; one index row per open change; no
 duplicate numbers; in an open change's plan, every phase has Role, Depends on and Done when, its role is a core role
-or an instance of one, its Depends on names phases the plan has, and a plan past `draft` has phases. Planned: the
-branch name matches an open change (level light: advice, standard: warning, strict: error).
+or an instance of one, its Depends on names phases the plan has, and a plan past `draft` has phases. The branch,
+given with `--branch` or else the checked-out one, is `<type>/<id>` or `<type>/<topic>` in the default pattern, and a
+change it names has a plan, open or archived (level light: advice, standard: warning, strict: error); a `changes`
+section with no plan, like one outside the project root, keeps its plans elsewhere, so the change is not looked up.

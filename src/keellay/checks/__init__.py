@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from keellay.checks.source import Source
+from keellay.checks.work import Work
 from keellay.paths import CONFIG_FILE, ConfigError, Project
 
 SEVERITIES = ("error", "warning", "advice")
@@ -38,11 +39,13 @@ def check_settings(project: Project) -> dict[str, list[str]]:
     return {"links": [posixpath.normpath(path.strip().replace("\\", "/")).lstrip("/") or "." for path in links]}
 
 
-def run_checks(project: Project, source: Source) -> list[Finding]:
+def run_checks(project: Project, source: Source, work: Work | None = None) -> list[Finding]:
     # Imported here: each check module imports `Finding` from this package.
     from keellay.checks import (
         adr,
         artifacts,
+        branch,
+        commits,
         constitution,
         deltas,
         front_matter,
@@ -56,6 +59,7 @@ def run_checks(project: Project, source: Source) -> list[Finding]:
         requirements,
     )
 
+    work = work or Work()
     settings = check_settings(project)
     found = artifacts.find(project, source)
     findings: list[Finding] = []
@@ -71,4 +75,6 @@ def run_checks(project: Project, source: Source) -> list[Finding]:
     findings += constitution.check(project, source)
     findings += deltas.check(project, found, source)
     findings += requirements.check(project, found, source)
+    findings += branch.check(project, found, work.branch)
+    findings += commits.check(work)
     return sorted(findings, key=lambda f: (f.file, f.line or 0, f.check, f.message))
