@@ -32,8 +32,16 @@ def check_settings(project: Project) -> dict[str, list[str]]:
     settings = project.config.get("check", {})
     if not isinstance(settings, dict):
         raise ConfigError(f"{CONFIG_FILE.as_posix()}: [check] must be a table")
-    links = _paths(settings, "links")
-    repositories = _paths(settings, "repositories")
+    links = _paths(settings, "links", '["docs/architecture.md"]')
+    repositories = _paths(settings, "repositories", '["../specs-repo"]')
+    for repository in repositories:
+        # A link is resolved to a path from the root, so an absolute path or one inside the root would never be
+        # matched as a neighbour: say so instead of checking nothing.
+        if _is_absolute(repository) or not (repository == ".." or repository.startswith("../")):
+            raise ConfigError(
+                f"{CONFIG_FILE.as_posix()}: repositories under [check] holds {repository!r}; each must be a path from "
+                'the project root that leaves it, such as repositories = ["../specs-repo"]'
+            )
     return {
         # Paths are relative to the root, so a leading `/` means the root too.
         "links": [path.lstrip("/") or "." for path in links],
@@ -42,11 +50,18 @@ def check_settings(project: Project) -> dict[str, list[str]]:
     }
 
 
-def _paths(settings: dict[str, Any], key: str) -> list[str]:
+def _is_absolute(path: str) -> bool:
+    return path.startswith("/") or (len(path) > 1 and path[1] == ":")  # `C:/x` on Windows
+
+
+def _paths(settings: dict[str, Any], key: str, example: str) -> list[str]:
     """A list of paths under `[check]`, as normalized POSIX paths; anything else is a config error."""
     paths = settings.get(key, [])
     if not isinstance(paths, list) or not all(isinstance(path, str) and path.strip() for path in paths):
-        raise ConfigError(f"{CONFIG_FILE.as_posix()}: {key} under [check] must be a list of paths, not {paths!r}")
+        raise ConfigError(
+            f"{CONFIG_FILE.as_posix()}: {key} under [check] must be a list of paths, such as {key} = {example}, "
+            f"not {paths!r}"
+        )
     return [posixpath.normpath(path.strip().replace("\\", "/")) for path in paths]
 
 

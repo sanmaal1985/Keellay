@@ -82,11 +82,10 @@ def target_path(file: str, target: str) -> str | None:
 
 
 def _repository_of(path: str, repositories: list[str]) -> str | None:
-    """The listed neighbouring repository the path leads into, or None."""
-    for repository in repositories:
-        if path == repository or path.startswith(repository + "/"):
-            return repository
-    return None
+    """The listed neighbouring repository the path leads into, or None; the longest wins, so a repository listed inside
+    another one is checked as itself."""
+    leading = [repository for repository in repositories if path == repository or path.startswith(repository + "/")]
+    return max(leading, key=len, default=None)
 
 
 def check(project: Project, source: Source, settings: dict[str, list[str]]) -> list[Finding]:
@@ -100,7 +99,8 @@ def check(project: Project, source: Source, settings: dict[str, list[str]]) -> l
             "warning",
             CONFIG_FILE.as_posix(),
             None,
-            f"{repository} is not checked out, so links into it are not checked",
+            f"{repository} is not checked out, so links into it are not checked; clone it there, or remove it from "
+            "repositories under [check]",
         )
         for repository in missing
     ]

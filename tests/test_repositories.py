@@ -56,13 +56,49 @@ def test_broken_link_into_another_repository(capsys, project):
     ]
 
 
+MISSING = (
+    "warning",
+    ".keellay/config.toml",
+    "../other is not checked out, so links into it are not checked; clone it there, or remove it from repositories "
+    "under [check]",
+)
+
+
 def test_other_repository_not_checked_out(capsys, project):
     write(project, "notes.md", LINK)
     code, out = run(capsys, "check")
     assert code == 0
-    assert links(out) == [
-        ("warning", ".keellay/config.toml", "../other is not checked out, so links into it are not checked"),
-    ]
+    assert links(out) == [MISSING]
+
+
+def test_missing_repository_is_reported_with_no_link_into_it(capsys, project):
+    code, out = run(capsys, "check")
+    assert (code, links(out)) == (0, [MISSING])
+
+
+def test_missing_repository_is_reported_with_staged(capsys, project):
+    write(project, "notes.md", LINK)
+    subprocess.run(["git", "add", "-A"], cwd=project, check=True)
+    code, out = run(capsys, "check", "--staged")
+    assert (code, links(out)) == (0, [MISSING])
+
+
+def test_parent_folder_as_the_repository(capsys, project):
+    write(project, ".keellay/config.toml", f'{LINKS}repositories = [".."]\n')
+    write(project, "notes.md", "[x](../other/missing.md)\n")
+    code, out = run(capsys, "check")
+    assert code == 1
+    assert [f[0] for f in links(out)] == ["error"]
+
+
+def test_repository_listed_inside_another_is_checked_as_itself(capsys, project):
+    # `../other/sub` is missing, so links into it are not checked, though `../other` exists and is listed too.
+    (project.parent / "other").mkdir()
+    write(project, ".keellay/config.toml", f'{LINKS}repositories = ["../other", "../other/sub"]\n')
+    write(project, "notes.md", "[x](../other/sub/missing.md)\n")
+    code, out = run(capsys, "check")
+    assert code == 0
+    assert [f[0] for f in links(out)] == ["warning"]
 
 
 @pytest.mark.parametrize(
@@ -134,5 +170,23 @@ def test_repositories_that_are_not_a_list_of_paths(capsys, project, value):
     code, out = run(capsys, "check")
     assert code == EXIT_CONFIG_ERROR
     assert out["status"] == "error"
-    assert "repositories" in out["message"]
+    assert 'such as repositories = ["../specs-repo"]' in out["message"]
     assert "findings" not in out
+
+
+@pytest.mark.parametrize(
+    "value", ['["/x/other"]', '["C:/x/other"]', '["C:\\\\x\\\\other"]', '["vendor/other"]', '["."]']
+)
+def test_repositories_that_do_not_leave_the_root_by_a_relative_path(capsys, project, value):
+    # Links resolve to paths from the root, so such an entry would never match a link: an error, not silence.
+    write(project, ".keellay/config.toml", f"[check]\nrepositories = {value}\n")
+    code, out = run(capsys, "check")
+    assert code == EXIT_CONFIG_ERROR
+    assert "leaves it" in out["message"]
+
+
+def test_bad_links_value_shows_a_valid_form(capsys, project):
+    write(project, ".keellay/config.toml", '[check]\nlinks = "docs"\n')
+    code, out = run(capsys, "check")
+    assert code == EXIT_CONFIG_ERROR
+    assert "such as links = [" in out["message"]

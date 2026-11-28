@@ -45,9 +45,10 @@ after `#` is ignored.
 ### REQ-check-008: Invalid config or input
 
 If `.keellay/config.toml` is invalid as described in REQ-paths-004, its `links` or `repositories` under `[check]` is
-not a list of paths, `--base` is given in a project root that is not in a git repository, or the ref given with
-`--base` does not resolve to a commit, then `keellay check` shall report status `error` with a message that names the
-problem and no findings, and exit with code 2.
+not a list of paths, a path in `repositories` does not leave the project root by a relative path, `--base` is given
+in a project root that is not in a git repository, or the ref given with `--base` does not resolve to a commit, then
+`keellay check` shall report status `error` with a message that names the problem and no findings, and exit with
+code 2.
 
 #### Scenario: config with an unknown section
 
