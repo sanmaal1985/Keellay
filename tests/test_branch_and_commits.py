@@ -178,7 +178,8 @@ def test_fix_without_the_lines(capsys, monkeypatch, project):
     code, out = run_check(project, capsys, monkeypatch, "--base", "main")
     [finding] = found(out, "commits")
     assert code == 1 and finding["severity"] == "error"
-    assert "Unchanged" in finding["message"] and "Current" not in finding["message"].split("missing:")[1]
+    assert "Unchanged" in finding["message"] and "Current" not in finding["message"].split("missing:")[1].split(";")[0]
+    assert "`Current: <text>`" in finding["message"]  # says what to write, not only what is missing
 
 
 def test_fix_with_the_lines(capsys, monkeypatch, project):

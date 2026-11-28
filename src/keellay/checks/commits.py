@@ -36,6 +36,7 @@ def check(work: Work) -> list[Finding]:
             ".",
             None,
             f"no commit after `{work.base}` on fix branch `{work.branch}` has the lines Current, Expected and "
-            f"Unchanged in its body; missing: {missing}",
+            f"Unchanged in its body; missing: {missing}; write each on its own line of one commit's body, as "
+            "`Current: <text>` (see the bugfix format)",
         )
     ]
