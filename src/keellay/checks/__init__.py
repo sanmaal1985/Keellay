@@ -32,11 +32,22 @@ def check_settings(project: Project) -> dict[str, list[str]]:
     settings = project.config.get("check", {})
     if not isinstance(settings, dict):
         raise ConfigError(f"{CONFIG_FILE.as_posix()}: [check] must be a table")
-    links = settings.get("links", [])
-    if not isinstance(links, list) or not all(isinstance(path, str) and path.strip() for path in links):
-        raise ConfigError(f"{CONFIG_FILE.as_posix()}: links under [check] must be a list of paths, not {links!r}")
-    # Paths are relative to the root, so a leading `/` means the root too.
-    return {"links": [posixpath.normpath(path.strip().replace("\\", "/")).lstrip("/") or "." for path in links]}
+    links = _paths(settings, "links")
+    repositories = _paths(settings, "repositories")
+    return {
+        # Paths are relative to the root, so a leading `/` means the root too.
+        "links": [path.lstrip("/") or "." for path in links],
+        # Neighbouring repositories lie outside the root, so their paths keep their leading `..`.
+        "repositories": repositories,
+    }
+
+
+def _paths(settings: dict[str, Any], key: str) -> list[str]:
+    """A list of paths under `[check]`, as normalized POSIX paths; anything else is a config error."""
+    paths = settings.get(key, [])
+    if not isinstance(paths, list) or not all(isinstance(path, str) and path.strip() for path in paths):
+        raise ConfigError(f"{CONFIG_FILE.as_posix()}: {key} under [check] must be a list of paths, not {paths!r}")
+    return [posixpath.normpath(path.strip().replace("\\", "/")) for path in paths]
 
 
 def run_checks(project: Project, source: Source, work: Work | None = None) -> list[Finding]:

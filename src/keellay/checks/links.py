@@ -1,7 +1,9 @@
 """Check `links`: relative links in the project's Markdown point to a file or folder that exists.
 
 Links in fenced code blocks and inline code are examples (a format shows files of an example project), links with
-a URL scheme are not the project's files, and links that leave the root cannot be checked from the snapshot.
+a URL scheme are not the project's files, and links that leave the root cannot be checked from the snapshot, unless
+they lead into a neighbouring repository listed in `repositories` under `[check]`, such as the repository that holds
+the project's specs when its plans live elsewhere.
 """
 
 import posixpath
@@ -12,7 +14,7 @@ from urllib.parse import unquote
 from keellay.checks import Finding
 from keellay.checks.markdown import without_code_blocks
 from keellay.checks.source import Source
-from keellay.paths import Project
+from keellay.paths import CONFIG_FILE, Project
 
 CHECK = "links"
 
@@ -53,8 +55,9 @@ def links_in(text: str) -> Iterator[tuple[int, str]]:
         yield prose.count("\n", 0, position) + 1, targets[position]
 
 
-def target_path(file: str, target: str) -> str | None:
-    """The path a link points to, relative to the root; None when it is not checked."""
+def resolved_path(file: str, target: str) -> str | None:
+    """The path a link points to, relative to the root and starting with `..` when it leaves the root; None for a
+    link that names no file: a URL, an anchor in the same file, or an empty target."""
     target = target.strip("<>").strip()
     if not target or target.startswith("#") or _SCHEME.match(target):
         return None
@@ -62,19 +65,59 @@ def target_path(file: str, target: str) -> str | None:
     if not target:
         return None
     if target.startswith("/"):
-        path = posixpath.normpath(target.lstrip("/"))
-    else:
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(file), target))
-    if path == ".." or path.startswith("../"):
+        return posixpath.normpath(target.lstrip("/"))
+    return posixpath.normpath(posixpath.join(posixpath.dirname(file), target))
+
+
+def _leaves_root(path: str) -> bool:
+    return path == ".." or path.startswith("../")
+
+
+def target_path(file: str, target: str) -> str | None:
+    """The path a link points to, relative to the root; None when it is not checked or leaves the root."""
+    path = resolved_path(file, target)
+    if path is None or _leaves_root(path):
         return None
     return "" if path == "." else path
 
 
+def _repository_of(path: str, repositories: list[str]) -> str | None:
+    """The listed neighbouring repository the path leads into, or None."""
+    for repository in repositories:
+        if path == repository or path.startswith(repository + "/"):
+            return repository
+    return None
+
+
 def check(project: Project, source: Source, settings: dict[str, list[str]]) -> list[Finding]:
-    findings = []
+    """Links inside the root are checked in the source; links into a listed neighbouring repository are checked on
+    disk, in its working tree, also with `--staged`, since its index is not part of this commit."""
+    repositories = settings["repositories"]
+    missing = [repository for repository in repositories if not (project.root / repository).is_dir()]
+    findings = [
+        Finding(
+            CHECK,
+            "warning",
+            CONFIG_FILE.as_posix(),
+            None,
+            f"{repository} is not checked out, so links into it are not checked",
+        )
+        for repository in missing
+    ]
     for file in markdown_files(project, source, settings["links"]):
         for line, target in links_in(source.read(file)):
-            path = target_path(file, target)
-            if path is not None and not source.exists(path):
+            if not _exists(project, source, resolved_path(file, target), repositories, missing):
                 findings.append(Finding(CHECK, "error", file, line, f"link to {target} points to nothing"))
     return findings
+
+
+def _exists(project: Project, source: Source, path: str | None, repositories: list[str], missing: list[str]) -> bool:
+    """Whether the link's target exists; True for a link that is not checked."""
+    if path is None:
+        return True
+    if not _leaves_root(path):
+        return source.exists("" if path == "." else path)
+    repository = _repository_of(path, repositories)
+    if repository is None or repository in missing:
+        return True
+    return (project.root / path).exists()
