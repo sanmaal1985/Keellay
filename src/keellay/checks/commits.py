@@ -21,7 +21,8 @@ def fix_lines_in(text: str) -> set[str]:
 
 
 def check(work: Work) -> list[Finding]:
-    if work.commits is None or branch_type(work.branch) != "fix":
+    # A branch with no commit after the base has nothing to check yet.
+    if not work.commits or branch_type(work.branch) != "fix":
         return []
     found = [fix_lines_in(commit.body) for commit in work.commits]
     if any(len(lines) == len(FIX_LINES) for lines in found):

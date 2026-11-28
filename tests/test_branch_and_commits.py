@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from keellay.checks.work import read_work
 from keellay.cli import main
 from tests.helpers import add_constitution
 
@@ -68,6 +69,8 @@ def test_no_inputs_given(capsys, monkeypatch, project):
 
 def test_not_a_git_repository(capsys, monkeypatch, tmp_path):
     add_constitution(tmp_path)
+    code, out = run_check(tmp_path, capsys, monkeypatch)
+    assert code == 0 and out == {"command": "check", "status": "ok", "findings": []}
     code, out = run_check(tmp_path, capsys, monkeypatch, "--branch", "work-in-progress")
     assert code == 0 and out["status"] == "ok"
     # The branch needs no git history, so a branch given by the caller is still checked.
@@ -224,3 +227,101 @@ def test_message_file_is_read(capsys, monkeypatch, project, tmp_path_factory):
     message.write_text("feat: a title\n\nA description.\n", encoding="utf-8")
     code, out = run_check(project, capsys, monkeypatch, "--message", str(message))
     assert code == 0 and out["status"] == "ok"
+
+
+def test_staged_with_branch_and_message(capsys, monkeypatch, project, tmp_path_factory):
+    message = tmp_path_factory.mktemp("message") / "pr.txt"
+    message.write_text("feat: a title\n", encoding="utf-8")
+    code, out = run_check(
+        project, capsys, monkeypatch, "--staged", "--branch", "work-in-progress", "--message", str(message)
+    )
+    [finding] = found(out, "branch")
+    assert code == 0 and "work-in-progress" in finding["message"]
+
+
+# Where git cannot run, or a history is unusual
+
+
+def test_without_git_installed(capsys, monkeypatch, tmp_path):
+    add_constitution(tmp_path)
+
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    code, out = run_check(tmp_path, capsys, monkeypatch)
+    assert code == 0 and out == {"command": "check", "status": "ok", "findings": []}
+    code, out = run_check(tmp_path, capsys, monkeypatch, "--base", "main")
+    assert code == 2 and "--base" in out["message"]
+
+
+def test_fix_branch_with_no_commit_after_the_base(capsys, monkeypatch, project):
+    git(project, "checkout", "-q", "-b", "fix/session-expiry")
+    _, out = run_check(project, capsys, monkeypatch, "--base", "HEAD")
+    assert found(out, "commits") == []
+
+
+def commit_from_file(root: Path, message: str, newline: str = "\n") -> None:
+    path = root.parent / f"{root.name}-message.txt"
+    path.write_text(message, encoding="utf-8", newline=newline)
+    git(
+        root,
+        "-c",
+        "user.name=T",
+        "-c",
+        "user.email=t@example.invalid",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-F",
+        str(path),
+    )
+
+
+@pytest.mark.parametrize("odd", ["\x1e", "\x1f", "\x1e\x1f"])
+def test_control_characters_in_a_message(project, odd):
+    git(project, "checkout", "-q", "-b", "fix/session-expiry")
+    commit_from_file(project, f"fix: odd {odd} subject\n\nCurrent: {odd} the session never ends.\n")
+    commit_from_file(project, f"fix: end idle sessions\n\n{FIX_BODY}\n")
+    work = read_work(project, True, "main", None, None)
+    assert work.commits is not None
+    assert [commit.subject for commit in work.commits] == ["fix: end idle sessions", f"fix: odd {odd} subject"]
+    assert odd in work.commits[1].body
+
+
+def test_crlf_body(capsys, monkeypatch, project):
+    git(project, "checkout", "-q", "-b", "fix/session-expiry")
+    commit_from_file(project, f"fix: end idle sessions\n\n{FIX_BODY}\n", newline="\r\n")
+    _, out = run_check(project, capsys, monkeypatch, "--base", "main")
+    assert found(out, "commits") == []
+
+
+def test_branch_given_with_a_detached_head(capsys, monkeypatch, project):
+    git(project, "checkout", "-q", "-b", "fix/session-expiry")
+    commit(project, "fix: end idle sessions")
+    git(project, "checkout", "-q", "--detach")
+    _, out = run_check(project, capsys, monkeypatch, "--base", "main", "--branch", "fix/session-expiry")
+    assert len(found(out, "commits")) == 1
+
+
+def test_merge_commit_in_the_range(capsys, monkeypatch, project):
+    git(project, "checkout", "-q", "-b", "fix/session-expiry")
+    git(project, "checkout", "-q", "-b", "side")
+    commit(project, "test: a failing test for idle sessions")
+    git(project, "checkout", "-q", "fix/session-expiry")
+    message = f"fix: merge the side branch\n\n{FIX_BODY}"
+    git(
+        project,
+        "-c",
+        "user.name=T",
+        "-c",
+        "user.email=t@example.invalid",
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        message,
+        "side",
+    )
+    _, out = run_check(project, capsys, monkeypatch, "--base", "main")
+    assert found(out, "commits") == []

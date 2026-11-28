@@ -10,9 +10,9 @@ from pathlib import Path
 
 from keellay.paths import ConfigError
 
-# Separators that cannot occur in a commit message: one between fields, one between commits.
-_FIELD = "\x1f"
-_RECORD = "\x1e"
+# The fields of one commit in `git log` output; with `-z` each is ended by NUL, which no commit message can hold.
+_LOG_FORMAT = "%h%x00%s%x00%b"
+_FIELDS = 3
 
 
 @dataclass(frozen=True)
@@ -55,21 +55,27 @@ def _commits(root: Path, base: str) -> tuple[Commit, ...]:
     resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
     if resolved is None:
         raise ConfigError(f"--base {base!r} does not resolve to a commit")
-    out = _git(root, "log", f"--format=%h{_FIELD}%s{_FIELD}%b{_RECORD}", f"{resolved.strip()}..HEAD")
+    out = _git(root, "log", "-z", f"--format={_LOG_FORMAT}", f"{resolved.strip()}..HEAD")
     if out is None:
         raise ConfigError(f"git log failed for the commits after {base!r}")
-    commits = []
-    for record in out.split(_RECORD):
-        fields = record.strip("\n").split(_FIELD)
-        if len(fields) == 3:
-            commits.append(Commit(short=fields[0], subject=fields[1], body=fields[2]))
+    fields = out.split("\0")
+    if fields and fields[-1] == "":
+        fields.pop()  # the NUL after the last commit
+    if len(fields) % _FIELDS:
+        raise ConfigError(f"git log gave output that cannot be read for the commits after {base!r}")
+    commits: list[Commit] = []
+    for start in range(0, len(fields), _FIELDS):
+        short, subject, body = fields[start : start + _FIELDS]
+        commits.append(Commit(short=short.strip("\n"), subject=subject, body=body))
     return tuple(commits)
 
 
 def _current_branch(root: Path) -> str | None:
     """The checked-out branch; None when HEAD is detached, as in a CI checkout of a pull request."""
     out = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
-    return out.strip() or None if out is not None else None
+    if out is None:
+        return None
+    return out.strip() or None
 
 
 def _message(path: str) -> Message:
@@ -82,8 +88,11 @@ def _message(path: str) -> Message:
 
 
 def _git(root: Path, *args: str) -> str | None:
-    """The output of a git command, or None when it fails."""
-    result = subprocess.run(
-        ["git", *args], cwd=root, capture_output=True, encoding="utf-8", errors="replace", check=False
-    )
+    """The output of a git command, or None when it fails or git cannot be run."""
+    try:
+        result = subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, encoding="utf-8", errors="replace", check=False
+        )
+    except OSError:
+        return None
     return result.stdout if result.returncode == 0 else None

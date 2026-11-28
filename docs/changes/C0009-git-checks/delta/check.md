@@ -46,8 +46,9 @@ after `#` is ignored.
 
 If `.keellay/config.toml` is invalid as described in REQ-paths-004, its `links` or `repositories` under `[check]` is
 not a list of paths, one of its keys `title-type`, `no-ai-attribution`, `noreply-identity` and
-`fix-lines-in-description` under `[check]` is not true or false, the ref given with `--base` does not resolve to a
-commit, or the file given with `--message` cannot be read, then `keellay check` shall report status `error` with a
+`fix-lines-in-description` under `[check]` is not true or false, `--base` is given in a project root that is not in a
+git repository, the ref given with `--base` does not resolve to a commit, or the file given with `--message` cannot be
+read, then `keellay check` shall report status `error` with a
 message that names the problem and no findings, and exit with code 2.
 
 #### Scenario: config with an unknown section
@@ -61,6 +62,13 @@ message that names the problem and no findings, and exit with code 2.
 
 - WHEN `keellay check --base no-such-ref` runs
 - THEN the output has `"status": "error"` and a message that names `no-such-ref`
+- AND the exit code is 2
+
+#### Scenario: base outside git
+
+- GIVEN a project root that is not in a git repository
+- WHEN `keellay check --base main` runs
+- THEN the output has `"status": "error"` and a message that names `--base`
 - AND the exit code is 2
 
 ## ADDED

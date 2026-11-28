@@ -11,8 +11,8 @@ A change is one unit of work that the owner approved: a folder with a plan and, 
   fails on the second one and it takes the next free number.
 - **Branch:** `<type>/<id>`, e.g. `feat/C0007-session-expiry`. Types follow commit messages: `feat`, `fix`, `docs`,
   `ci`, `chore`, `refactor`, `test`. Work without a change uses `<type>/<topic>`.
-- The pattern is configurable in `.keellay/config.toml`, so a project that keys work by tracker IDs (e.g.
-  `feat/PROJ-123-session-expiry`) keeps them.
+- Planned: the pattern is configurable in `.keellay/config.toml`, so a project that keys work by tracker IDs (e.g.
+  `feat/PROJ-123-session-expiry`) keeps them; until then the check uses the default pattern.
 
 ## Folder
 
