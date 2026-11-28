@@ -1,7 +1,7 @@
-"""The work under check, as the caller gives it: the commits after a base, the branch, and the pull request's text.
+"""The work under check, as the caller gives it: the commits after a base, and the branch.
 
-`keellay check` reads them from git and from a file, never from a git host, so the same command runs in any CI and in
-a local hook. An input that is not given leaves the checks that need it out, without a finding.
+`keellay check` reads them from git, never from a git host, so the same command runs in any CI and in a local hook.
+An input that is not given leaves the checks that need it out, without a finding.
 """
 
 import subprocess
@@ -23,23 +23,14 @@ class Commit:
 
 
 @dataclass(frozen=True)
-class Message:
-    """The pull request's title and description: the first line of the file and the lines after it."""
-
-    title: str
-    description: str
-
-
-@dataclass(frozen=True)
 class Work:
     base: str | None = None
     commits: tuple[Commit, ...] | None = None  # None when no base was given
     branch: str | None = None
-    message: Message | None = None
 
 
-def read_work(root: Path, in_git: bool, base: str | None, branch: str | None, message_file: str | None) -> Work:
-    """Read the inputs; a base that is not a commit, or a message file that cannot be read, is the caller's error."""
+def read_work(root: Path, in_git: bool, base: str | None, branch: str | None) -> Work:
+    """Read the inputs; a base that is not a commit is the caller's error."""
     commits = None
     if base is not None:
         if not in_git:
@@ -47,8 +38,7 @@ def read_work(root: Path, in_git: bool, base: str | None, branch: str | None, me
         commits = _commits(root, base)
     if branch is None and in_git:
         branch = _current_branch(root)
-    message = _message(message_file) if message_file is not None else None
-    return Work(base=base, commits=commits, branch=branch, message=message)
+    return Work(base=base, commits=commits, branch=branch)
 
 
 def _commits(root: Path, base: str) -> tuple[Commit, ...]:
@@ -76,15 +66,6 @@ def _current_branch(root: Path) -> str | None:
     if out is None:
         return None
     return out.strip() or None
-
-
-def _message(path: str) -> Message:
-    try:
-        text = Path(path).read_bytes().decode("utf-8-sig", errors="replace")
-    except OSError as error:
-        raise ConfigError(f"--message {path!r} cannot be read: {error.strerror or error}") from error
-    title, _, description = text.replace("\r\n", "\n").partition("\n")
-    return Message(title=title.strip(), description=description)
 
 
 def _git(root: Path, *args: str) -> str | None:

@@ -1,5 +1,5 @@
 """Scenarios of REQ-check-017, REQ-check-018, REQ-check-019 and the git inputs of REQ-check-008 as tests: the commits
-after a base, the branch and the message file, the `branch` check and the fix lines of the `commits` check."""
+after a base and the branch, the `branch` check and the fix lines of the `commits` check."""
 
 import json
 import subprocess
@@ -65,7 +65,7 @@ def test_no_inputs_given(capsys, monkeypatch, project):
     commit(project, "fix: end idle sessions\n\nNo lines here.")
     git(project, "checkout", "-q", "--detach")
     _, out = run_check(project, capsys, monkeypatch)
-    assert found(out, "branch", "commits", "message") == []
+    assert found(out, "branch", "commits") == []
 
 
 def test_not_a_git_repository(capsys, monkeypatch, tmp_path):
@@ -100,9 +100,13 @@ def test_base_outside_git(capsys, monkeypatch, tmp_path):
     assert code == 2 and out["status"] == "error" and "--base" in out["message"]
 
 
-def test_message_file_that_cannot_be_read(capsys, monkeypatch, project):
-    code, out = run_check(project, capsys, monkeypatch, "--message", "no-such-file.txt")
-    assert code == 2 and out["status"] == "error" and "no-such-file.txt" in out["message"]
+def test_there_is_no_message_input(capsys, monkeypatch, project):
+    # The pull request's text is not read by keellay check: a project's rules for it stay in its own CI.
+    monkeypatch.chdir(project)
+    with pytest.raises(SystemExit) as stopped:
+        main(["check", "--message", "pr.txt"])
+    assert stopped.value.code == 2
+    assert "--message" in capsys.readouterr().err
 
 
 # REQ-check-018
@@ -223,19 +227,8 @@ def test_inputs_work_with_staged(capsys, monkeypatch, project):
     assert code == 1 and len(found(out, "commits")) == 1
 
 
-def test_message_file_is_read(capsys, monkeypatch, project, tmp_path_factory):
-    message = tmp_path_factory.mktemp("message") / "pr.txt"
-    message.write_text("feat: a title\n\nA description.\n", encoding="utf-8")
-    code, out = run_check(project, capsys, monkeypatch, "--message", str(message))
-    assert code == 0 and out["status"] == "ok"
-
-
-def test_staged_with_branch_and_message(capsys, monkeypatch, project, tmp_path_factory):
-    message = tmp_path_factory.mktemp("message") / "pr.txt"
-    message.write_text("feat: a title\n", encoding="utf-8")
-    code, out = run_check(
-        project, capsys, monkeypatch, "--staged", "--branch", "work-in-progress", "--message", str(message)
-    )
+def test_staged_with_branch(capsys, monkeypatch, project):
+    code, out = run_check(project, capsys, monkeypatch, "--staged", "--branch", "work-in-progress")
     [finding] = found(out, "branch")
     assert code == 0 and "work-in-progress" in finding["message"]
 
@@ -293,7 +286,7 @@ def test_control_characters_in_a_message(project, odd):
     git(project, "checkout", "-q", "-b", "fix/session-expiry")
     commit_from_file(project, f"fix: odd {odd} subject\n\nCurrent: {odd} the session never ends.\n")
     commit_from_file(project, f"fix: end idle sessions\n\n{FIX_BODY}\n")
-    work = read_work(project, True, "main", None, None)
+    work = read_work(project, True, "main", None)
     assert work.commits is not None
     assert [commit.subject for commit in work.commits] == ["fix: end idle sessions", f"fix: odd {odd} subject"]
     assert odd in work.commits[1].body
