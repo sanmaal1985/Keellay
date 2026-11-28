@@ -78,5 +78,5 @@ The PRD is listed in the product index, `docs/product/README.md` (see [idea.md](
 
 `keellay check`: front matter; every area heading under Areas is `### PRD-<topic>: <outcome>` with a unique ID; each
 area has Outcome, In / Out and a Status of the four, and Measure at levels standard and strict; area IDs named in open
-changes' plans and in ideas exist. Planned: an area removed from the file is reported (it should be `dropped`
-instead).
+changes' plans and in ideas exist. With git history: an area that an earlier commit of the file had and the file no
+longer has is reported (it should be `dropped` instead; in a shallow clone this is skipped with a `history` warning).

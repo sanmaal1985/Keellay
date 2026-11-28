@@ -58,20 +58,21 @@ def run_checks(project: Project, source: Source, work: Work | None = None) -> li
         prd,
         requirements,
     )
+    from keellay.checks.history import open_history
 
     work = work or Work()
     settings = check_settings(project)
     found = artifacts.find(project, source)
-    findings: list[Finding] = []
+    history, findings = open_history(project.root, work.in_git)
     findings += front_matter.check(found)
-    findings += numbers.check(found, source)
+    findings += numbers.check(found, source, history)
     findings += indexes.check(project, source, found)
     findings += links.check(project, source, settings)
     findings += phases.check(found, source)
     findings += ideas.check(project, found, source)
     findings += lessons.check(found, source)
     findings += adr.check(found)
-    findings += prd.check(project, found, source)
+    findings += prd.check(project, found, source, history)
     findings += constitution.check(project, source)
     findings += deltas.check(project, found, source)
     findings += requirements.check(project, found, source)
