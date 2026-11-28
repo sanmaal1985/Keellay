@@ -45,11 +45,9 @@ after `#` is ignored.
 ### REQ-check-008: Invalid config or input
 
 If `.keellay/config.toml` is invalid as described in REQ-paths-004, its `links` or `repositories` under `[check]` is
-not a list of paths, one of its keys `title-type`, `no-ai-attribution`, `noreply-identity` and
-`fix-lines-in-description` under `[check]` is not true or false, `--base` is given in a project root that is not in a
-git repository, the ref given with `--base` does not resolve to a commit, or the file given with `--message` cannot be
-read, then `keellay check` shall report status `error` with a
-message that names the problem and no findings, and exit with code 2.
+not a list of paths, `--base` is given in a project root that is not in a git repository, or the ref given with
+`--base` does not resolve to a commit, then `keellay check` shall report status `error` with a message that names the
+problem and no findings, and exit with code 2.
 
 #### Scenario: config with an unknown section
 
@@ -76,17 +74,16 @@ message that names the problem and no findings, and exit with code 2.
 ### REQ-check-017: Git inputs
 
 The CLI shall take the commits of the work from `--base <ref>` (the commits reachable from HEAD and not from the
-ref), the branch from `--branch <name>` or else from the current branch of the repository, and the pull request's
-title and description from `--message <file>` (the first line is the title, the lines after it the description); a
-check whose input is not given, or that needs git in a project root that is not in a git repository, shall be skipped
-without a finding, except that `--base` given there is an error (REQ-check-008).
+ref) and the branch from `--branch <name>` or else from the current branch of the repository; a check whose input is
+not given, or that needs git in a project root that is not in a git repository, shall be skipped without a finding,
+except that `--base` given there is an error (REQ-check-008).
 
 #### Scenario: no inputs given
 
 - GIVEN a project in a git repository with HEAD detached, and a fix commit without the Current, Expected and
   Unchanged lines
-- WHEN `keellay check` runs without `--base`, `--branch` and `--message`
-- THEN there is no `branch`, `commits` or `message` finding
+- WHEN `keellay check` runs without `--base` and `--branch`
+- THEN there is no `branch` or `commits` finding
 
 #### Scenario: not a git repository
 
@@ -145,50 +142,3 @@ message body.
 - GIVEN the same branch, and a commit whose body has the Current, Expected and Unchanged lines
 - WHEN `keellay check --base main` runs
 - THEN there is no `commits` finding
-
-### REQ-check-020: Project policy for commits and the pull request
-
-Where a key under `[check]` in `.keellay/config.toml` is true, the CLI shall report the rule it turns on; each is off
-when not set:
-
-- `no-ai-attribution`, as check `commits`: a commit after the base whose message has an AI attribution line in the
-  shape of a trailer (a `Co-Authored-By` line that names Claude, an `anthropic.com` address or the GitHub account of
-  an AI coding agent, a `Claude-Session` line with a URL, a `Generated with Claude Code` line); and, as check
-  `message`, such a line in the description, or a title that contains `Generated with`, `Co-Authored-By` or the
-  robot emoji (U+1F916), ignoring case;
-- `noreply-identity`, as check `commits`: a commit after the base whose author is not a GitHub noreply address
-  (`<login>@users.noreply.github.com` or `<id>+<login>@users.noreply.github.com`), whose committer is neither such an
-  address nor `noreply@github.com`, or whose author or committer is the GitHub account of an AI coding agent;
-- `title-type`, as check `message`: a title that is not `<type>: <summary>` with the type of the branch;
-- `fix-lines-in-description`, as check `message`: on a branch whose type is `fix`, a description without the
-  `Current:`, `Expected:` and `Unchanged:` lines.
-
-A finding names the commit by its short hash and subject, and never prints an e-mail address.
-
-#### Scenario: attribution in a commit
-
-- GIVEN `no-ai-attribution = true` under `[check]`, and a commit after `main` whose message ends with
-  `Co-Authored-By: Claude <noreply@anthropic.com>`
-- WHEN `keellay check --base main` runs
-- THEN there is a `commits` error that names the commit's short hash
-- AND the output contains no e-mail address
-
-#### Scenario: honest title
-
-- GIVEN `no-ai-attribution = true` under `[check]`, and a message file whose first line is
-  `feat: Claude Code adapter`
-- WHEN `keellay check --message <file>` runs
-- THEN there is no `message` finding
-
-#### Scenario: rules off by default
-
-- GIVEN no keys under `[check]` besides `links`, a commit after `main` by a personal address, and a message file whose
-  first line is `Update stuff`
-- WHEN `keellay check --base main --branch feat/x --message <file>` runs
-- THEN there is no `commits` or `message` finding
-
-#### Scenario: title of another type
-
-- GIVEN `title-type = true` under `[check]`, and a message file whose first line is `docs: spec wording`
-- WHEN `keellay check --branch feat/C0042-x --message <file>` runs
-- THEN there is a `message` error that names `feat`
