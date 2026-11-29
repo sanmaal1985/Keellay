@@ -76,7 +76,9 @@ records for the skill that the contract no longer needs is removed; any other fi
 When `keellay roles upgrade` runs with `--apply`, the CLI shall write each file as the preview without `--apply`
 reports it, remove the files it reports removed, record in `.keellay/manifest.json` each upgraded skill's contract
 version and copied references as `keellay roles scaffold` records them (REQ-roles-008), keeping the entries of the
-other skills; report status `ok` with the same files and diffs; and exit with code 0.
+other skills; report status `ok` with the same files and diffs; and exit with code 0. A skill whose files are up to
+date but whose manifest entry records another contract version or other references is reported, with and without
+`--apply`, with no files and with its manifest entry to be written.
 
 #### Scenario: manifest after upgrade
 
@@ -87,8 +89,9 @@ other skills; report status `ok` with the same files and diffs; and exit with co
 ### REQ-roles-012: Upgrade refused
 
 If no skills path is set; a name given is neither a core role nor `<core role>-<qualifier>`; a skill named has no
-folder; a skill's `SKILL.md` has no `keellay-contract` under `metadata`, or its front matter cannot be read; a skill
-has a project section twice; or `.keellay/manifest.json` cannot be read, then the CLI shall write nothing, report
+folder; a skill's `SKILL.md` is not UTF-8, has no `keellay-contract` under `metadata`, or its front matter cannot be
+read; a skill's folder is not the name its contract and the prefix give (REQ-roles-001, 004); a skill has a project
+section twice; or `.keellay/manifest.json` cannot be read, then the CLI shall write nothing, report
 status `error` with a message that names the skill, the name, the file or the setting, and exit with code 2; for a
 skill with no folder, the message also names `keellay roles scaffold`.
 

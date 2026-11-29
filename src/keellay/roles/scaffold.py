@@ -88,14 +88,14 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
     if existing:
         raise ScaffoldError(
             f"skill folder already there: {', '.join(existing)}; scaffold never overwrites a skill. Name only the "
-            "roles still missing, or remove the folder to scaffold it again (upgrading a skill is not built yet)"
+            "roles still missing, or bring an existing skill to the current contract with keellay roles upgrade"
         )
     references = {item: references_of(method, contracts[item.role]) for item in wanted}
     rendered = {
         item: render_skill(contracts[item.role], item, prefix, project.roles.project, references[item])
         for item in wanted
     }
-    manifest = _read_manifest(project.root)
+    manifest = read_manifest(project.root)
     config_edit = _config_with_skills(project.root, skills) if skills_arg is not None else None
 
     for item, folder in folders.items():
@@ -127,8 +127,21 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
     return list(folders.values())
 
 
-def render_skill(contract: Contract, item: Wanted, prefix: str, project: str, references: list[Path]) -> str:
-    """The skill's `SKILL.md`: front matter, the contract's fixed sections, the fill markers and the References."""
+def render_skill(
+    contract: Contract,
+    item: Wanted,
+    prefix: str,
+    project: str,
+    references: list[Path],
+    filled: dict[str, str] | None = None,
+    own_references: list[str] | None = None,
+) -> str:
+    """The skill's `SKILL.md`: front matter, the contract's fixed sections, the fill markers and the References.
+
+    The upgrade passes what the project wrote: `filled`, the text of each project section, replaces that section's
+    marker, and `own_references`, the References items that list the project's own files, follow the generated ones.
+    """
+    filled = filled or {}
     description = contract.description(project)
     if len(description) > DESCRIPTION_LIMIT:
         raise ScaffoldError(
@@ -147,8 +160,9 @@ def render_skill(contract: Contract, item: Wanted, prefix: str, project: str, re
     for row in contract.project_sections:
         title, holds, evidence, ask = row
         marker = f"{FILL_MARKER}{title}\n- Holds: {holds}\n- Evidence: {evidence}\n- Ask the owner: {ask}\n-->"
-        parts.append(f"## {title}\n\n{marker}\n")
-    parts.append("## References\n\n" + "\n".join(_reference_lines(contract, references)) + "\n")
+        parts.append(f"## {title}\n\n{filled.get(title, marker)}\n")
+    lines = [*_reference_lines(contract, references), *(own_references or [])]
+    parts.append("## References\n\n" + "\n".join(lines) + "\n")
     return "\n".join(parts)
 
 
@@ -203,7 +217,7 @@ def _skills_path(project: Project, skills_arg: str | None) -> str:
     return skills
 
 
-def _read_manifest(root: Path) -> dict[str, Any]:
+def read_manifest(root: Path) -> dict[str, Any]:
     path = root / MANIFEST_FILE
     if not path.is_file():
         return {}
