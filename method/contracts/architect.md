@@ -118,6 +118,7 @@ Every hand-off goes through the manager.
 - `bugfix.md` — when routing a fix or reviewing one at level strict.
 - `adr.md` — when a decision outlives the change.
 - `constitution.md` — for the project's rules every role follows, and when proposing an edit to it.
+- `role-generation.md` — when setting up the project's role skills or adding an instance.
 
 ## Scenarios
 

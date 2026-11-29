@@ -274,11 +274,22 @@ metadata:
 
 Plan phases keep naming the role (`Role: architect`); `metadata.keellay-contract` links the skill to its contract.
 
-The CLI renders the skeleton — front matter, the fixed sections, the headings of the project sections, the copied
-references — and records the contract, its version and each copied reference with its source and hash in
-`.keellay/manifest.json`. The agent fills the project sections. On upgrade the CLI re-renders the fixed parts, copies
-changed references again and keeps the filled sections. How filled sections are marked and how scenarios run as evals
-belong to the role generation procedure (planned).
+`keellay roles scaffold` renders the skeleton — front matter, the fixed sections, the headings of the project
+sections, each with a fill marker, the copied references — and records the contract, its version and each copied
+reference with its source and hash in `.keellay/manifest.json`. A fill marker is an HTML comment that holds the row
+of the Project sections table, so the agent has it where it writes and a rendered skill does not show it:
+
+```markdown
+<!-- keellay:fill Build and test
+- Holds: commands that build the project and run its tests
+- Evidence: build files, CI workflows, README
+- Ask the owner: which command is the one to trust, when several disagree
+-->
+```
+
+The agent replaces each marker with the section's text by the
+[role generation procedure](../procedures/role-generation.md). On upgrade (planned) the CLI re-renders the fixed
+parts, copies changed references again and keeps the filled sections; how scenarios run as evals is planned too.
 
 ## Checked by
 

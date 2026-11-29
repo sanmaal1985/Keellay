@@ -113,7 +113,8 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
 1. `keellay roles scaffold` renders each skill's skeleton from its contract into the `skills` folder of `[roles]`:
    the front matter, the contract's fixed sections word for word, one fill marker per project section and the copied
    references, recorded in the manifest. It never overwrites a skill.
-2. An agent fills the marked project sections by Keellay's procedure, from evidence in the repository, and asks the
+2. An agent fills the marked project sections by the
+   [role generation procedure](../method/procedures/role-generation.md), from evidence in the repository, and asks the
    owner what it cannot infer.
 3. The `roles` check of `keellay check` checks the structure: the name and description, the fixed sections against
    the contract, every project section there and no fill marker left, the size limit, the references listed and
@@ -175,7 +176,7 @@ mechanism holds where a reminder depends on the next session reading it.
 | Method: layout, levels | decided |
 | Method: formats for change, spec, delta, bugfix, ADR, lesson, PRD, idea, constitution | draft |
 | Method: role contracts | draft; checked by Keellay's tests |
-| Method: procedures | planned |
+| Method: procedures | role generation: draft; brownfield analysis, delta merge, closing a change: planned |
 | CLI: `--version`, `info`, JSON output | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` | in the interface, reports `not_implemented` |
