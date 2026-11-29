@@ -249,8 +249,21 @@ def test_references_removed(capsys, project):
     assert "the section References is missing" in findings[0]["message"]
 
 
+def test_references_section_alone_removed_is_reported_once(capsys, project):
+    skill = project / SKILLS / "shop-architect"
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    (skill / "SKILL.md").write_text(text.split("\n## References\n", 1)[0] + "\n", encoding="utf-8", newline="\n")
+    assert "## References" not in (skill / "SKILL.md").read_text(encoding="utf-8")
+    findings = roles_findings(capsys)
+    assert [finding["message"] for finding in findings] == [
+        "shop-architect: the section References is missing; list each file of references/ with when to read it, as "
+        "`keellay roles scaffold` writes the section"
+    ]
+
+
 def test_references_folder_alone_removed(capsys, project):
     shutil.rmtree(project / SKILLS / "shop-architect" / "references")
+    assert not (project / SKILLS / "shop-architect" / "references").exists()
     findings = roles_findings(capsys)
     assert findings
     assert all("is listed but missing" in finding["message"] for finding in findings)
@@ -274,6 +287,7 @@ def test_references_section_emptied(capsys, project):
     skill = project / SKILLS / "shop-architect"
     text = (skill / "SKILL.md").read_text(encoding="utf-8")
     edited = text.split("\n## References\n", 1)[0] + "\n## References\n"
+    assert edited != text
     (skill / "SKILL.md").write_text(edited, encoding="utf-8", newline="\n")
     findings = roles_findings(capsys)
     # every copied file is now unlisted; each is reported once, as not listed

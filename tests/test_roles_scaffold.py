@@ -323,13 +323,31 @@ def test_invalid_roles_settings(capsys, project, config, named):
 
 
 @pytest.mark.parametrize("command", ["paths", "check"])
-@pytest.mark.parametrize("skills", ["../shared/skills", "/abs/skills", "C:/skills", "C:\\\\skills", ".", ".."])
-def test_skills_outside_the_project_in_the_config(capsys, project, command, skills):
-    write_config(project, f'[roles]\nskills = "{skills}"\n')
+@pytest.mark.parametrize(
+    ("toml_value", "named"),
+    [
+        ('"../shared/skills"', "'../shared/skills'"),
+        ('"/abs/skills"', "'/abs/skills'"),
+        ('"C:/skills"', "'C:/skills'"),
+        ("'C:\\skills'", "'C:\\\\skills'"),  # a TOML literal string; the message shows the value's repr
+        ('"."', "'.'"),
+        ('".."', "'..'"),
+    ],
+)
+def test_skills_outside_the_project_in_the_config(capsys, project, command, toml_value, named):
+    write_config(project, f"[roles]\nskills = {toml_value}\n")
     code, out = run(capsys, command)
     assert code == EXIT_CONFIG_ERROR
     assert out["status"] == "error"
-    assert skills.replace("\\\\", "\\") in out["message"].replace("\\\\", "\\")
+    assert named in out["message"]
+
+
+def test_a_bad_skills_in_the_config_stops_the_scaffold_too(capsys, project):
+    write_config(project, '[roles]\nskills = "../shared/skills"\n')
+    code, out = run(capsys, "roles", "scaffold", "--skills", ".agents/skills")
+    assert code == EXIT_CONFIG_ERROR
+    assert "'../shared/skills'" in out["message"]
+    assert not (project / ".agents").exists()
 
 
 def test_skills_inside_the_project_in_the_config(capsys, project):

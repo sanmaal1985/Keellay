@@ -155,10 +155,11 @@ def _check_references(
         )
 
     findings = []
-    # Without these, a skill that lost both its References section and its references/ folder had nothing to compare.
     restore_section = (
         "list each file of references/ with when to read it, as `keellay roles scaffold` writes the section"
     )
+    # The contract is what the section is compared with, so a skill that lost both the section and references/ is
+    # still reported. A contract with no references needs no section; every shipped contract has some.
     if listed_section is None and sources:
         findings.append(
             Finding(CHECK, "error", path, None, f"{folder}: the section References is missing; {restore_section}")
@@ -186,7 +187,7 @@ def _check_references(
             )
     for file in source.files_under(posixpath.join(folder_path, "references")):
         name = file[len(folder_path) + len("/references/") :]
-        if name not in listed_names:
+        if name not in listed_names and listed_section is not None:  # a missing section is reported once, above
             findings.append(
                 Finding(CHECK, "error", file, None, f"{folder}: references/{name} is not listed under References")
             )
