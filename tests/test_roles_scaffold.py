@@ -62,7 +62,7 @@ def test_empty_prefix(capsys, project):
         assert (project / "skills" / role / "SKILL.md").is_file()
 
 
-@pytest.mark.parametrize("skills", ["../shared/skills", "/abs/skills", "C:/skills", "."])
+@pytest.mark.parametrize("skills", ["../shared/skills", "/abs/skills", "C:/skills", ".", ".."])
 def test_skills_outside_the_project(capsys, project, skills):
     code, out = run(capsys, "roles", "scaffold", "--skills", skills)
     assert code == EXIT_CONFIG_ERROR
@@ -320,6 +320,23 @@ def test_invalid_roles_settings(capsys, project, config, named):
     assert code == EXIT_CONFIG_ERROR
     assert out["status"] == "error"
     assert named in out["message"]
+
+
+@pytest.mark.parametrize("command", ["paths", "check"])
+@pytest.mark.parametrize("skills", ["../shared/skills", "/abs/skills", "C:/skills", "C:\\\\skills", ".", ".."])
+def test_skills_outside_the_project_in_the_config(capsys, project, command, skills):
+    write_config(project, f'[roles]\nskills = "{skills}"\n')
+    code, out = run(capsys, command)
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert skills.replace("\\\\", "\\") in out["message"].replace("\\\\", "\\")
+
+
+def test_skills_inside_the_project_in_the_config(capsys, project):
+    write_config(project, '[roles]\nskills = "./tools/../.agents\\\\skills"\n')
+    code, out = run(capsys, "paths")
+    assert code == 0
+    assert out["roles"]["skills"] == ".agents/skills"
 
 
 def test_help_lists_roles_scaffold(capsys):

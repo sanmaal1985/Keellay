@@ -155,6 +155,27 @@ def _check_references(
         )
 
     findings = []
+    # Without these, a skill that lost both its References section and its references/ folder had nothing to compare.
+    restore_section = (
+        "list each file of references/ with when to read it, as `keellay roles scaffold` writes the section"
+    )
+    if listed_section is None and sources:
+        findings.append(
+            Finding(CHECK, "error", path, None, f"{folder}: the section References is missing; {restore_section}")
+        )
+    elif listed_section is not None:
+        for name in sorted(set(sources) - listed_names):
+            if not source.is_file(posixpath.join(folder_path, "references", name)):  # else: reported as not listed
+                findings.append(
+                    Finding(
+                        CHECK,
+                        "error",
+                        path,
+                        listed_section.line,
+                        f"{folder}: the section References does not list references/{name}, which the contract "
+                        f"needs; list it and {copy_again(name)}",
+                    )
+                )
     for name in sorted(listed_names):
         if not source.is_file(posixpath.join(folder_path, "references", name)):
             line = listed_section.line if listed_section is not None else None

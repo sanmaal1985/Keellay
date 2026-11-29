@@ -113,6 +113,19 @@ def default_prefix(name: str) -> str:
     return "-".join(re.findall(r"[a-z0-9]+", name.lower()))
 
 
+def skills_folder(raw: str) -> str | None:
+    """The skills path with `/`, relative to the root; None when it is absolute, the root itself or outside it.
+
+    Every command reads the path through here, so a path the scaffold refuses is refused by `paths` and `check` too.
+    """
+    skills = posixpath.normpath(raw.strip().replace("\\", "/"))
+    if posixpath.isabs(skills) or re.match(r"^[A-Za-z]:", skills):
+        return None
+    if skills in (".", "..") or skills.startswith("../"):
+        return None
+    return skills
+
+
 def _roles(root: Path, config: dict[str, Any]) -> Roles:
     settings = config.get("roles", {})
     if not isinstance(settings, dict):
@@ -125,9 +138,15 @@ def _roles(root: Path, config: dict[str, Any]) -> Roles:
             )
         if not isinstance(value, str):
             raise ConfigError(f"{CONFIG_FILE.as_posix()}: {key!r} under [roles] must be a string, not {value!r}")
-    skills = settings.get("skills", "").strip()
+    raw = settings.get("skills", "").strip()
+    skills = skills_folder(raw) if raw else None
+    if raw and skills is None:
+        raise ConfigError(
+            f"{CONFIG_FILE.as_posix()}: skills {raw!r} under [roles] must be a folder inside the project, relative to "
+            "its root"
+        )
     return Roles(
-        skills=posixpath.normpath(skills.replace("\\", "/")) if skills else None,
+        skills=skills,
         prefix=settings.get("prefix", default_prefix(root.name)).strip(),
         project=settings.get("project", root.name).strip() or root.name,
     )

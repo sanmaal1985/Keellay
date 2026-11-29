@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from keellay.checks.markdown import without_code_blocks
-from keellay.paths import CONFIG_FILE, Project
+from keellay.paths import CONFIG_FILE, Project, skills_folder
 from keellay.roles.contracts import CORE_ROLES, DESCRIPTION_LIMIT, Contract, method_contracts
 
 MANIFEST_FILE = Path(".keellay") / "manifest.json"
@@ -197,8 +197,8 @@ def _skills_path(project: Project, skills_arg: str | None) -> str:
             f"no skills path: give --skills <path>, for example --skills {SUGGESTED_SKILLS}, or set skills under "
             f"[roles] in {CONFIG_FILE.as_posix()}"
         )
-    skills = posixpath.normpath(raw.strip().replace("\\", "/"))
-    if posixpath.isabs(skills) or re.match(r"^[A-Za-z]:", skills) or skills == "." or skills.startswith("../"):
+    skills = skills_folder(raw)
+    if skills is None:
         raise ScaffoldError(f"skills path {raw.strip()!r} must be a folder inside the project, relative to its root")
     return skills
 
