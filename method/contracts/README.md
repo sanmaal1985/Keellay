@@ -282,7 +282,8 @@ belong to the role generation procedure (planned).
 
 ## Checked by
 
-`keellay check` (planned).
+Contracts and hand-offs: Keellay's own tests, run on every change to the method; projects do not write contracts, so
+`keellay check` does not look at them. Generated skills: `keellay check` (planned).
 
 - Contracts: front matter fields and values; all sections present and in order; every Owns row is a row of the
   responsibility table with that role, word for word, and every table row of that role is in its Owns (rows done by
@@ -291,8 +292,8 @@ belong to the role generation procedure (planned).
   and When active fit a description of at most 1024 characters with a project prefix of up to 30; three to five
   triggers of each kind; three to five behaviour scenarios, each with WHEN and THEN.
 - Hand-offs: every row has an event, From and To; every "Answered by" names existing rows; each contract's Hands off
-  is the rows where its role is in From or To (every row for the manager), word for word; every role that is in To
-  has a When active item for the hand-offs addressed to it.
+  is the rows where its role is in From or To, by name or as "any role", "the phase's role" and the like (every row
+  for the manager), word for word; every role that is in To has a When active item for the hand-offs addressed to it.
 - Generated skills: front matter valid for the Agent Skills format; `name` with the configured prefix; `description`
   within 1024 characters and opening with the project; body under 500 lines; no fill markers left; no names from
   other projects; every file in `references/` listed in References and identical to its source; links resolve.
