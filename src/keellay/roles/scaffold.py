@@ -13,6 +13,7 @@ import shutil
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from keellay.checks.markdown import without_code_blocks
 from keellay.paths import CONFIG_FILE, Project
@@ -202,14 +203,16 @@ def _skills_path(project: Project, skills_arg: str | None) -> str:
     return skills
 
 
-def _read_manifest(root: Path) -> dict[str, dict[str, object]]:
+def _read_manifest(root: Path) -> dict[str, Any]:
     path = root / MANIFEST_FILE
     if not path.is_file():
         return {}
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} is not valid JSON: {error}") from error
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} is not valid UTF-8 JSON: {error}") from error
+    except OSError as error:
+        raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} cannot be read: {error}") from error
     if not isinstance(manifest, dict) or not isinstance(manifest.get("skills", {}), dict):
         raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} must be an object with a `skills` object")
     return manifest

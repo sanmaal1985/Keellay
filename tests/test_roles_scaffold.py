@@ -278,6 +278,22 @@ def test_manifest_keeps_skills_it_did_not_write(capsys, project):
     assert manifest["skills"][".agents/skills/shop-developer-flutter"]["instance"] == "flutter"
 
 
+def test_manifest_not_utf8_is_an_error(capsys, project):
+    write_config(project, SHOP)
+    (project / ".keellay" / "manifest.json").write_bytes(b'{"skills": {"\xff": {}}}')
+    code, out = run(capsys, "roles", "scaffold")
+    assert code == 2
+    assert "manifest.json is not valid UTF-8 JSON" in out["message"]
+    assert not (project / ".agents").exists()
+
+
+def test_scaffold_help_names_the_procedure(capsys):
+    with pytest.raises(SystemExit):
+        main(["roles", "scaffold", "--help"])
+    # argparse wraps the epilog to the terminal's width, breaking lines at hyphens too
+    assert "procedures/role-generation.md" in "".join(capsys.readouterr().out.split())
+
+
 def test_roles_without_a_config(capsys, project):
     code, out = run(capsys, "paths")
     assert code == 0

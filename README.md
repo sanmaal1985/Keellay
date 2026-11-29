@@ -20,8 +20,10 @@ How the parts fit together and how a project runs on Keellay: [docs/architecture
 
 ## Status
 
-Design decided, first commands built. `keellay paths` shows where a project's artifacts live, and `keellay check`
-checks their front matter, numbers, indexes and links; `init` is not implemented yet. Nothing is published.
+Design decided, first commands built. `keellay paths` shows where a project's artifacts live; `keellay check` checks
+their front matter, numbers, indexes and links, the rules inside them, the branch and fix commits, and the role
+skills; `keellay roles scaffold` writes a project's role skills from the contracts for an agent to fill. `init` is not
+implemented yet. Nothing is published.
 
 ## Repository layout
 

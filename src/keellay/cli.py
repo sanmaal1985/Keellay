@@ -69,6 +69,9 @@ def _roles_scaffold(args: argparse.Namespace) -> int:
     except (ConfigError, ScaffoldError) as problem:
         _emit({"command": command, "status": "error", "message": str(problem)})
         return EXIT_CONFIG_ERROR
+    except OSError as problem:  # everything was checked first; a disk or permission failure is the user's to fix
+        _emit({"command": command, "status": "error", "message": f"a file could not be written: {problem}"})
+        return EXIT_CONFIG_ERROR
     _emit({"command": command, "status": "ok", "skills": written})
     return EXIT_OK
 
@@ -141,6 +144,8 @@ def build_parser() -> argparse.ArgumentParser:
     scaffold_parser = roles_commands.add_parser(
         "scaffold",
         help="Write the skeleton of the role skills from the contracts, with fill markers in the project sections.",
+        epilog="Then fill the markers by the role generation procedure, procedures/role-generation.md in the method "
+        "(keellay info: method_dir), and run keellay check.",
     )
     scaffold_parser.add_argument(
         "roles",

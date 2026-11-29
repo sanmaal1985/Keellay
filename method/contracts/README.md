@@ -234,8 +234,8 @@ and the texts users read.
 ## Skill from a contract
 
 The generated skill is a folder in the open Agent Skills format, named `<prefix>-<role>`; the prefix comes from
-`.keellay/config.toml`, its default is the project name in lowercase words joined by hyphens, and it may be empty. An
-instance is named `<prefix>-<core role>-<qualifier>`.
+`.keellay/config.toml`, its default is the root folder's name in lowercase words joined by hyphens, and it may be
+empty. An instance is named `<prefix>-<core role>-<qualifier>`.
 
 ```
 shop-architect/

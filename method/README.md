@@ -10,4 +10,4 @@ package and derives each project's own setup from it.
 | [levels.md](levels.md) | Strictness levels and change paths | decided |
 | [contracts/](contracts/) | Role contracts: product owner, architect, developer, manager; who does what | draft |
 | [formats/](formats/) | Artifact formats: change, living spec, delta, bugfix, ADR, lesson, PRD, idea, constitution | draft |
-| [procedures/](procedures/) | Role generation; planned: brownfield analysis, closing a change | draft |
+| [procedures/](procedures/) | Role generation; planned: brownfield analysis, delta merge, closing a change | draft |

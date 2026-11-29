@@ -116,7 +116,8 @@ def _check_skill(
             findings.append(
                 error(
                     f"the section {marked} still holds its fill marker; replace it with what the marker says the "
-                    "section holds, from its evidence, asking the owner what it says to ask",
+                    "section holds, from its evidence, asking the owner what it says to ask, by "
+                    "procedures/role-generation.md in the method",
                     number,
                 )
             )
