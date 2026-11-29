@@ -22,13 +22,10 @@ SECTIONS = (
     "References",
     "Scenarios",
 )
-FIXED_SECTIONS = ("Owns", "Hands off", "Rules")
 KINDS = ("core", "catalogue")
 CORE_ROLES = ("product-owner", "architect", "developer", "manager")
 DESCRIPTION_LIMIT = 1024
 PROJECT_NAME_LIMIT = 30  # the longest project name a contract's description must leave room for
-# Rows of the responsibility table that any role may do: they hold for every role and are not repeated in Owns.
-SHARED_DOERS = ("anyone", "the phase's role")
 
 _ROLE_NAME = re.compile(r"^[a-z]+(-[a-z]+)*$")
 _RULE = re.compile(r"^(\d+)\.\s+(.*)$")
@@ -141,7 +138,9 @@ def contract_problems(contract: Contract, catalogue: Catalogue) -> list[str]:
     problems = []
     name = contract.path.name
     meta = contract.meta
-    if meta.get("role") != contract.path.stem or not _ROLE_NAME.match(contract.role):
+    if not meta:
+        problems.append(f"{name}: no front matter with role, kind and version")
+    elif meta.get("role") != contract.path.stem or not _ROLE_NAME.match(contract.role):
         problems.append(f"{name}: role {meta.get('role')!r} must be the file name, in lowercase words and hyphens")
     if meta.get("kind") not in KINDS:
         problems.append(f"{name}: kind {meta.get('kind')!r} must be one of {', '.join(KINDS)}")
@@ -151,14 +150,21 @@ def contract_problems(contract: Contract, catalogue: Catalogue) -> list[str]:
         problems.append(f"{name}: sections must be {', '.join(SECTIONS)}, in this order; found {contract.headings}")
 
     own = [(row[0], row[2]) for row in catalogue.responsibilities if len(row) == 3 and row[1] == contract.role]
-    owns = [tuple(row) for row in contract.owns]
-    for row in owns:
+    for row in contract.owns:
         if row not in own:
             problems.append(f"{name}: Owns row {row[0]!r} is not a row of the responsibility table for this role")
     for row in own:
-        if row not in owns:
+        if row not in contract.owns:
             problems.append(f"{name}: responsibility row {row[0]!r} is missing from Owns")
 
+    if not contract.purpose():
+        problems.append(f"{name}: Purpose is empty")
+    if not contract.when_active:
+        problems.append(f"{name}: When active has no items")
+    if not contract.rules:
+        problems.append(f"{name}: Rules has no numbered rules")
+    if not contract.project_sections:
+        problems.append(f"{name}: Project sections has no rows")
     for rule in contract.rules:
         if rule.marker is None:
             problems.append(f"{name}: rule {rule.number} is marked neither [check] nor [instruction]")
@@ -177,7 +183,10 @@ def contract_problems(contract: Contract, catalogue: Catalogue) -> list[str]:
         )
 
     calls = [row for row in contract.triggers if len(row) == 2 and row[1] == "yes"]
-    misses = [row for row in contract.triggers if len(row) == 2 and row[1].startswith("no")]
+    misses = [row for row in contract.triggers if len(row) == 2 and re.match(r"no — \S", row[1])]
+    for row in contract.triggers:
+        if row not in calls and row not in misses:
+            problems.append(f"{name}: trigger {row[0]!r} must say `yes` or `no — <role>`")
     for kind, rows in (("triggers that call the role", calls), ("near misses", misses)):
         if not 3 <= len(rows) <= 5:
             problems.append(f"{name}: {len(rows)} {kind}; three to five")
@@ -228,12 +237,13 @@ def _table(found: Section | None) -> list[tuple[str, ...]]:
     """The body rows of the first Markdown table in a section, each as a tuple of stripped cells."""
     if found is None:
         return []
-    rows = []
-    lines = [text for _, text in found.body if text.startswith("|")]
-    for line in lines[2:]:  # the header and the separator row
-        cells = [cell.strip() for cell in _split_row(line)]
-        rows.append(tuple(cells))
-    return rows
+    lines: list[str] = []
+    for _, text in found.body:
+        if text.startswith("|"):
+            lines.append(text)
+        elif lines:
+            break  # the first table ends at its first line that is not a row
+    return [tuple(cell.strip() for cell in _split_row(line)) for line in lines[2:]]  # past header and separator
 
 
 def _split_row(line: str) -> list[str]:
@@ -267,25 +277,23 @@ def _items(found: Section | None) -> list[str]:
 def _rules(found: Section | None) -> list[Rule]:
     if found is None:
         return []
-    rules: list[Rule] = []
-    texts: list[str] = []
+    numbered: list[tuple[int, str]] = []
     for _, text in found.body:
         match = _RULE.match(text)
         if match:
-            rules.append(Rule(int(match.group(1)), None, ""))
-            texts.append(match.group(2).strip())
-        elif text.startswith(" ") and text.strip() and texts:
-            texts[-1] += " " + text.strip()
-    result = []
-    for rule, text in zip(rules, texts, strict=True):
+            numbered.append((int(match.group(1)), match.group(2).strip()))
+        elif text.startswith(" ") and text.strip() and numbered:
+            number, joined = numbered[-1]
+            numbered[-1] = (number, f"{joined} {text.strip()}")
+    rules = []
+    for number, text in numbered:
         marker = _MARKER.match(text)
-        result.append(Rule(rule.number, marker.group(1) if marker else None, text))
-    return result
+        rules.append(Rule(number, marker.group(1) if marker else None, text))
+    return rules
 
 
 def _scenarios(text: str) -> tuple[list[tuple[str, ...]], list[Scenario]]:
     """The trigger rows and the behaviour scenarios of the Scenarios section."""
-    triggers: list[tuple[str, ...]] = []
     scenarios: list[Scenario] = []
     part = ""
     table: list[str] = []
@@ -303,8 +311,7 @@ def _scenarios(text: str) -> tuple[list[tuple[str, ...]], list[Scenario]]:
             steps.append(line[2:].strip())
     if part == "scenario":
         scenarios.append(Scenario(title, tuple(steps)))
-    triggers = [tuple(cell.strip() for cell in _split_row(line)) for line in table[2:]]
-    return triggers, scenarios
+    return [tuple(cell.strip() for cell in _split_row(line)) for line in table[2:]], scenarios
 
 
 def _joined(text: str) -> str:

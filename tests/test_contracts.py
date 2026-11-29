@@ -67,6 +67,10 @@ NEW_SCENARIO = "\n### Scenario: one more\n\n- GIVEN a thing\n- WHEN it happens\n
     ("file", "old", "new", "expected"),
     [
         pytest.param("architect.md", "role: architect", "role: Architect", "role 'Architect'", id="role"),
+        pytest.param("architect.md", "role: architect", "role: developer", "role 'developer'", id="role of a file"),
+        pytest.param(
+            "architect.md", "---\nrole: architect\nkind: core\nversion: 1\n---\n", "", "no front matter", id="none"
+        ),
         pytest.param("architect.md", "kind: core", "kind: custom", "kind 'custom'", id="kind"),
         pytest.param("architect.md", "version: 1", "version: one", "version 'one'", id="version"),
         pytest.param("architect.md", "## References", "## Links", "sections must be", id="sections"),
@@ -93,7 +97,30 @@ NEW_SCENARIO = "\n### Scenario: one more\n\n- GIVEN a thing\n- WHEN it happens\n
             id="evidence",
         ),
         pytest.param(
+            "architect.md",
+            "| what the owner counts as high risk |",
+            "| |",
+            "'Review focus' needs Evidence and Ask the owner",
+            id="ask the owner",
+        ),
+        pytest.param(
             "architect.md", "## Purpose\n\n", "## Purpose\n\n" + "word " * 30, "description of", id="description"
+        ),
+        pytest.param("developer.md", "## Purpose\n\n", "## Purpose\n\n## Notes\n\n", "Purpose is empty", id="purpose"),
+        pytest.param("developer.md", "## Rules\n\n", "## Rules\n\n## Notes\n\n", "no numbered rules", id="no rules"),
+        pytest.param(
+            "architect.md",
+            "| System map | the parts of the system",
+            "System map: the parts of the system",
+            "Project sections has no rows",
+            id="no project sections",
+        ),
+        pytest.param(
+            "architect.md",
+            "| From the manager: is the export crash a fix or a change? | yes |",
+            "| From the manager: is the export crash a fix or a change? | yse |",
+            "must say `yes` or `no — <role>`",
+            id="trigger answer",
         ),
         pytest.param("architect.md", ARCHITECT_TRIGGERS, "", "2 triggers that call the role", id="triggers"),
         pytest.param(
@@ -109,6 +136,13 @@ NEW_SCENARIO = "\n### Scenario: one more\n\n- GIVEN a thing\n- WHEN it happens\n
             "- AND it asks for the review in a fresh session\n" + NEW_SCENARIO,
             "6 behaviour scenarios",
             id="scenarios",
+        ),
+        pytest.param(
+            "architect.md",
+            "- WHEN the agent takes it",
+            "- AND the agent takes it",
+            "'Scenario: path before plan' needs a WHEN and a THEN",
+            id="scenario without when",
         ),
         pytest.param(
             "architect.md",
@@ -131,6 +165,13 @@ H35 = "| H35 | Review passed;"
     ("file", "old", "new", "expected"),
     [
         pytest.param("README.md", "| architect | owner | H9 |", "| architect |  | H9 |", "H8: needs", id="no To"),
+        pytest.param(
+            "README.md",
+            "| H9 | Path confirmed, sent back with what to change, or the work dropped |",
+            "| H9 | |",
+            "H9: needs",
+            id="no event",
+        ),
         pytest.param("README.md", "| architect | owner | H9 |", "| architect | owner | H99 |", "'H99'", id="answer"),
         pytest.param(
             "architect.md",
@@ -154,3 +195,14 @@ H35 = "| H35 | Review passed;"
 def test_a_broken_hand_off_fails(tmp_path, file, old, new, expected):
     problems = problems_of(broken_method(tmp_path, file, old, new))
     assert any(expected in problem for problem in problems), problems
+
+
+def test_a_row_for_any_role_belongs_to_every_role(tmp_path):
+    """H21 comes from "any role" and names no role: a contract that leaves it out of Hands off fails."""
+    row = next(
+        line
+        for line in (METHOD / "contracts" / "developer.md").read_text(encoding="utf-8").splitlines(True)
+        if line.startswith("| H21 |")
+    )
+    problems = problems_of(broken_method(tmp_path, "developer.md", row, ""))
+    assert any("developer.md: Hands off must be the rows" in problem for problem in problems), problems
