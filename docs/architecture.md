@@ -29,8 +29,8 @@ Nothing that needs judgment is hidden in a template, and nothing deterministic i
 ```mermaid
 flowchart LR
   M["Method<br/>method/"] --> C["keellay CLI"]
-  C -->|"init, role rendering, upgrade"| P["Project<br/>AGENTS.md, docs/, .keellay/, role skills"]
-  A["Coding agent"] -->|"reads the constitution and skills,<br/>does the work"| P
+  C -->|"init, roles,<br/>upgrade"| P["Project<br/>AGENTS.md<br/>docs/<br/>.keellay/<br/>role skills"]
+  A["Coding agent"] -->|"reads rules<br/>and skills,<br/>does the work"| P
   O["Owner"] -->|"yes / no at the gates"| A
   P -->|"git hooks and CI"| K["keellay check"]
 ```
