@@ -20,10 +20,24 @@ How the parts fit together and how a project runs on Keellay: [docs/architecture
 
 ## Status
 
-Design decided, first commands built. `keellay paths` shows where a project's artifacts live; `keellay check` checks
-their front matter, numbers, indexes and links, the rules inside them, the branch and fix commits, and the role
-skills; `keellay roles scaffold` writes a project's role skills from the contracts for an agent to fill. `init` is not
-implemented yet. Nothing is published.
+Early development: the method is written and the first commands are built; `init` is not, and nothing is published
+yet. The full table is in [docs/architecture.md](docs/architecture.md#status).
+
+What works today:
+
+- **The method** — contracts for the four core roles (product owner, architect, developer, manager); formats for the
+  constitution, PRD, ideas, changes, specs, deltas, fixes, ADRs and lessons; three levels and three change paths; the
+  procedure an agent follows to fill a project's role skills.
+- **`keellay roles scaffold`** — writes a project's role skills from the contracts, with fill markers for the
+  sections an agent fills from the project's evidence.
+- **`keellay check`** — checks the artifacts' front matter, numbers, indexes and links (also into a listed
+  neighbouring repository), the rules inside them, the branch and fix commits, and the role skills, for git
+  hooks and CI; it prints its findings as JSON.
+- **`keellay paths`** and **`keellay info`** — where a project's artifacts live, and the version and where the method
+  files are.
+
+Not yet: `keellay init` for empty and existing projects, upgrading role skills while keeping what a project filled
+in, skill evals, wiring for Claude Code and agents that read `AGENTS.md`, and a release on PyPI.
 
 ## Repository layout
 
@@ -43,7 +57,7 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync            # create the environment
 uv run pytest      # run the tests
 uv run keellay info
-uv run keellay check  # check this repository's specs, deltas and method links
+uv run keellay check  # check this repository's artifacts, links and method
 uv build           # build the sdist and wheel into dist/
 ```
 
