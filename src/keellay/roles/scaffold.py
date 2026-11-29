@@ -57,7 +57,8 @@ def wanted_roles(names: list[str]) -> list[Wanted]:
         qualifier = name[len(core) + 1 :] if core else ""
         if core is None or not _QUALIFIER.match(qualifier):
             raise ScaffoldError(
-                f"unknown role {name!r}: expected a core role ({', '.join(CORE_ROLES)}) or <core role>-<qualifier>"
+                f"unknown role {name!r}: expected a core role ({', '.join(CORE_ROLES)}) or <core role>-<qualifier>, "
+                "without the prefix"
             )
         wanted.append(Wanted(core, qualifier))
     return wanted
@@ -224,7 +225,10 @@ def read_manifest(root: Path) -> dict[str, Any]:
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} is not valid UTF-8 JSON: {error}") from error
+        raise ScaffoldError(
+            f"{MANIFEST_FILE.as_posix()} is not valid UTF-8 JSON: {error}; fix it from git, or remove it and run "
+            "keellay roles upgrade --apply to write it again (the record of copied files it held is then lost)"
+        ) from error
     except OSError as error:
         raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} cannot be read: {error}") from error
     if not isinstance(manifest, dict) or not isinstance(manifest.get("skills", {}), dict):

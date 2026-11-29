@@ -217,7 +217,7 @@ def test_a_skill_without_a_manifest_entry_keeps_its_other_files(capsys, project)
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     code, out = run(capsys, "roles", "upgrade", "architect", "--apply")
     assert code == 0
-    assert out["skills"][0]["manifest"] is True
+    assert out["skills"][0]["manifest_update"] is True
     assert (folder / "references" / "old.md").exists()
     recorded = json.loads(manifest_path.read_text(encoding="utf-8"))["skills"]
     assert recorded[f"{SKILLS}/shop-architect"]["contract"] == "architect"
@@ -231,7 +231,7 @@ def test_manifest_after_upgrade(capsys, project):
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     code, out = run(capsys, "roles", "upgrade", "architect", "--apply")
     assert code == 0
-    assert out["skills"] == [{"skill": f"{SKILLS}/shop-architect", "files": [], "manifest": True}]
+    assert out["skills"] == [{"skill": f"{SKILLS}/shop-architect", "files": [], "manifest_update": True}]
     entry = json.loads(manifest_path.read_text(encoding="utf-8"))["skills"][f"{SKILLS}/shop-architect"]
     assert entry["contract-version"] == current
     assert entry["references"]["references/change.md"]["source"] == "method/formats/change.md"
@@ -370,6 +370,126 @@ def test_generated_references_line_as_the_scaffold_wrote_it_before(project):
     )
     assert references.isascii() is False
     assert all(ord(char) < 0x400 or char == "—" for char in references)
+
+
+def test_a_skill_of_the_projects_own_that_mentions_the_contract_is_left_alone(capsys, project):
+    own = project / SKILLS / "release-notes"
+    own.mkdir()
+    (own / "SKILL.md").write_text(
+        "---\nname: release-notes\ndescription: Notes.\n---\n\nNot generated: it has no keellay-contract.\n",
+        encoding="utf-8",
+    )
+    code, out = run(capsys, "roles", "upgrade")
+    assert code == 0
+    assert len(out["unchanged"]) == 4
+
+
+def test_a_section_of_only_spaces_gets_its_marker_back(capsys, project):
+    edit(project / SKILLS / "shop-architect" / "SKILL.md", "What Review focus holds in this project.", "   ")
+    code, _ = run(capsys, "roles", "upgrade", "architect", "--apply")
+    assert code == 0
+    assert section_of(skill_text(project, "shop-architect"), "Review focus").startswith(
+        "\n<!-- keellay:fill Review focus\n"
+    )
+
+
+def test_an_unclosed_code_example_is_refused(capsys, project):
+    edit(project / SKILLS / "shop-architect" / "SKILL.md", "What Review focus holds in this project.", "```\ncode")
+    before = files(project)
+    code, out = run(capsys, "roles", "upgrade", "architect", "--apply")
+    assert code == EXIT_CONFIG_ERROR
+    assert "section Review focus is not closed" in out["message"]
+    assert files(project) == before
+
+
+def test_a_tilde_and_a_nested_fence_are_kept(capsys, project):
+    example = "~~~~\n```\n## Not a heading\n```\n~~~~"
+    edit(project / SKILLS / "shop-architect" / "SKILL.md", "What Review focus holds in this project.", example)
+    edit(project / SKILLS / "shop-architect" / "SKILL.md", RULE, "The path follows the levels")
+    code, _ = run(capsys, "roles", "upgrade", "architect", "--apply")
+    assert code == 0
+    text = skill_text(project, "shop-architect")  # section_of would split at the example's heading, so read it whole
+    assert f"## Review focus\n\n{example}\n\n## References\n" in text
+    assert text.count("## References\n") == 1
+
+
+def test_a_paragraph_after_an_own_reference_is_not_joined_to_it(capsys, project):
+    folder = project / SKILLS / "shop-developer"
+    (folder / "references" / "style.md").write_text("Style.\n", encoding="utf-8")
+    edit(
+        folder / "SKILL.md",
+        "## References\n\n",
+        "## References\n\n- [style.md](references/style.md) - before writing code.\n\nA note of the project.\n\n",
+    )
+    code, _ = run(capsys, "roles", "upgrade", "developer", "--apply")
+    assert code == 0
+    references = section_of(skill_text(project, "shop-developer"), "References")
+    assert references.endswith("- [style.md](references/style.md) - before writing code.\n")
+
+
+def test_a_role_named_twice_is_upgraded_once(capsys, project):
+    edit(project / SKILLS / "shop-architect" / "SKILL.md", RULE, "The path follows the levels")
+    code, out = run(capsys, "roles", "upgrade", "architect", "architect")
+    assert code == 0
+    assert [skill["skill"] for skill in out["skills"]] == [f"{SKILLS}/shop-architect"]
+
+
+def test_a_skill_with_a_byte_order_mark(capsys, project):
+    path = project / SKILLS / "shop-architect" / "SKILL.md"
+    path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    code, out = run(capsys, "roles", "upgrade", "architect")
+    assert code == 0
+    assert out["unchanged"] == [f"{SKILLS}/shop-architect"]
+
+
+def test_a_skill_with_crlf_line_endings_is_unchanged(capsys, project):
+    path = project / SKILLS / "shop-architect" / "SKILL.md"
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert b"\r\n" in path.read_bytes()
+    code, out = run(capsys, "roles", "upgrade", "architect")
+    assert code == 0
+    assert out["unchanged"] == [f"{SKILLS}/shop-architect"]
+
+
+def test_a_folder_without_its_skill_file(capsys, project):
+    (project / SKILLS / "shop-manager" / "SKILL.md").unlink()
+    code, out = run(capsys, "roles", "upgrade", "manager")
+    assert code == EXIT_CONFIG_ERROR
+    assert "has no SKILL.md" in out["message"]
+
+
+def test_a_references_folder_removed_is_written_again(capsys, project):
+    shutil.rmtree(project / SKILLS / "shop-architect" / "references")
+    assert not (project / SKILLS / "shop-architect" / "references").exists()
+    code, out = run(capsys, "roles", "upgrade", "architect", "--apply")
+    assert code == 0
+    assert {change["action"] for change in out["skills"][0]["files"]} == {"added"}
+    assert roles_findings(capsys) == []
+    _, out = run(capsys, "roles", "upgrade", "architect")
+    assert out["unchanged"] == [f"{SKILLS}/shop-architect"]
+
+
+def test_no_manifest_at_all(capsys, project):
+    (project / ".keellay" / "manifest.json").unlink()
+    code, out = run(capsys, "roles", "upgrade")
+    assert code == 0
+    assert len(out["skills"]) == 4
+    assert all(skill["manifest_update"] and skill["files"] == [] for skill in out["skills"])
+    run(capsys, "roles", "upgrade", "--apply")
+    assert (project / ".keellay" / "manifest.json").is_file()
+
+
+def test_no_skills_found_says_what_to_do(capsys, project):
+    shutil.rmtree(project / SKILLS)
+    code, out = run(capsys, "roles", "upgrade")
+    assert code == 0
+    assert "roles scaffold" in out["message"]
+
+
+def test_a_skill_name_given_with_its_prefix(capsys, project):
+    code, out = run(capsys, "roles", "upgrade", "shop-architect")
+    assert code == EXIT_CONFIG_ERROR
+    assert "without the prefix" in out["message"]
 
 
 def test_help_lists_roles_upgrade(capsys):

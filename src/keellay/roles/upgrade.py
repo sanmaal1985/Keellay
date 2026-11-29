@@ -13,7 +13,7 @@ import posixpath
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from keellay.checks.artifacts import FrontMatterError, parse_front_matter
 from keellay.paths import CONFIG_FILE, Project
@@ -41,7 +41,7 @@ class UpgradeError(ScaffoldError):
 @dataclass
 class FileChange:
     path: str  # relative to the root, with `/`
-    action: str  # "modified", "added" or "removed"
+    action: Literal["modified", "added", "removed"]
     diff: str
     content: bytes | None = None  # what is written; None for a removed file
 
@@ -91,9 +91,14 @@ def _folders(project: Project, skills: str, names: list[str]) -> list[str]:
     """The skill folders to upgrade: those named, which must exist, or every one whose skill names a contract."""
     root = project.root
     if names:
+        names = list(dict.fromkeys(names))  # a role named twice is upgraded once
         folders = []
         for name, item in zip(names, wanted_roles(names), strict=True):
             folder = posixpath.join(skills, item.name(project.roles.prefix))
+            if (root / folder).is_dir() and not (root / folder / "SKILL.md").is_file():
+                raise UpgradeError(
+                    f"{folder} has no SKILL.md: restore it from git, or remove the folder and scaffold it"
+                )
             if not (root / folder / "SKILL.md").is_file():
                 raise UpgradeError(
                     f"skill {posixpath.basename(folder)!r} is not in {skills}: write it with keellay roles scaffold "
@@ -106,12 +111,17 @@ def _folders(project: Project, skills: str, names: list[str]) -> list[str]:
         return []
     found = []
     for skill in sorted(base.glob("*/SKILL.md")):
+        text = skill.read_bytes().decode("utf-8-sig", errors="replace")
+        if "keellay-contract" not in text:
+            continue
         try:
-            text = skill.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            text = skill.read_bytes().decode("utf-8", errors="replace")
-        if "keellay-contract" in text:  # read in full, and refused if unreadable, by _plan
-            found.append(posixpath.join(skills, skill.parent.name))
+            meta, _ = parse_front_matter(text)
+        except FrontMatterError:
+            meta = None  # it names a contract but cannot be read: _plan refuses it with the reason
+        metadata = meta.get("metadata") if meta is not None else None
+        if meta is not None and not (isinstance(metadata, dict) and "keellay-contract" in metadata):
+            continue  # a skill of the project's own that only mentions the word
+        found.append(posixpath.join(skills, skill.parent.name))
     return found
 
 
@@ -119,7 +129,7 @@ def _plan(project: Project, method: Path, contracts: dict[str, Contract], folder
     root = project.root
     path = f"{folder}/SKILL.md"
     try:
-        old = (root / path).read_text(encoding="utf-8")
+        old = (root / path).read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as error:
         raise UpgradeError(f"{path} is not UTF-8: {error}") from error
     try:
@@ -127,13 +137,15 @@ def _plan(project: Project, method: Path, contracts: dict[str, Contract], folder
     except FrontMatterError as error:
         raise UpgradeError(f"{path}: the front matter cannot be read: {error}") from error
     metadata = meta.get("metadata")
-    role = metadata.get("keellay-contract") if isinstance(metadata, dict) else None
+    if not isinstance(metadata, dict):
+        metadata = {}
+    role = metadata.get("keellay-contract")
     if not isinstance(role, str):
         raise UpgradeError(f"{path} has no keellay-contract under metadata: it is not a skill the scaffold wrote")
     contract = contracts.get(role)
     if contract is None:
         raise UpgradeError(f"{path}: keellay-contract {role!r} is not a contract of the method")
-    qualifier = metadata.get("keellay-instance") if isinstance(metadata, dict) else None
+    qualifier = metadata.get("keellay-instance")
     item = Wanted(role, qualifier if isinstance(qualifier, str) and qualifier else None)
     name = item.name(project.roles.prefix)
     if posixpath.basename(folder) != name:
@@ -142,12 +154,18 @@ def _plan(project: Project, method: Path, contracts: dict[str, Contract], folder
             "the prefix it was written with"
         )
 
-    sections = _sections(old)
+    sections, unclosed = _sections(old)
+    if unclosed is not None:
+        raise UpgradeError(
+            f"{path}: a code example in the section {unclosed} is not closed, so the headings after it cannot be "
+            "told apart; close its fence"
+        )
     titles = [row[0] for row in contract.project_sections]
     for title in titles:
         if sum(1 for heading, _ in sections if heading == title) > 1:
             raise UpgradeError(f"{path}: the project section {title} is there twice; keep one")
-    filled = {heading: body for heading, body in sections if heading in titles and body}
+    # A section of only blank space gets its fill marker back, as an empty one does.
+    filled = {heading: body for heading, body in sections if heading in titles and body.strip()}
 
     references = references_of(method, contract)
     needed = {source.name for source in references}
@@ -212,9 +230,10 @@ def _text(path: Path) -> str:
     return path.read_bytes().decode("utf-8-sig", errors="replace")
 
 
-def _sections(text: str) -> list[tuple[str, str]]:
+def _sections(text: str) -> tuple[list[tuple[str, str]], str | None]:
     """Each `## ` section of the skill outside code examples: its heading and its text as written, trimmed of blank
-    lines at both ends. A code example inside a section is part of its text."""
+    lines at both ends; a code example inside a section is part of its text. Also the heading of the section whose
+    code example is never closed, or None."""
     sections: list[tuple[str, list[str]]] = []
     fence: str | None = None
     for line in text.replace("\r\n", "\n").split("\n"):
@@ -231,16 +250,22 @@ def _sections(text: str) -> list[tuple[str, str]]:
             fence = opening[1]
         if sections:
             sections[-1][1].append(line)
-    return [(heading, "\n".join(lines).strip("\n")) for heading, lines in sections]
+    unclosed = (sections[-1][0] if sections else "") if fence is not None else None
+    return [(heading, "\n".join(lines).strip("\n")) for heading, lines in sections], unclosed
 
 
 def _own_reference_items(body: str, generated: set[str]) -> list[str]:
-    """The References items that list only files of the project's own, each with the lines wrapped under it."""
+    """The References items that list only files of the project's own, each with the lines wrapped under it; a
+    blank line ends an item, so a paragraph after it is not taken for part of it."""
     items: list[list[str]] = []
+    open_item = False
     for line in body.split("\n"):
         if _ITEM.match(line):
             items.append([line])
-        elif items and line.strip():
+            open_item = True
+        elif not line.strip():
+            open_item = False
+        elif open_item:
             items[-1].append(line)
     kept = []
     for item in items:

@@ -99,11 +99,16 @@ def _roles_upgrade(args: argparse.Namespace) -> int:
                     "files": [
                         {"path": change.path, "action": change.action, "diff": change.diff} for change in skill.changes
                     ],
-                    "manifest": skill.manifest_outdated,
+                    "manifest_update": skill.manifest_outdated,
                 }
                 for skill in changed
             ],
             "unchanged": unchanged,
+            **(
+                {"message": f"no skill the scaffold wrote is in {project.roles.skills}; write them with roles scaffold"}
+                if not changed and not unchanged
+                else {}
+            ),
         }
     )
     return EXIT_OK
