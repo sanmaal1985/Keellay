@@ -62,8 +62,8 @@ Every hand-off goes through the manager.
 4. [check] Every phase has Role, Depends on and Done when (`keellay check`: phases).
 5. [instruction] The scenarios of the delta become tests, written before or together with the code that makes them
    pass.
-6. [check] A fix commit carries Current, Expected and Unchanged in its message body (`keellay check`, planned:
-   commit messages and the description of a `fix/` pull request).
+6. [check] A fix commit carries Current, Expected and Unchanged in its message body (`keellay check`: commits,
+   with `--base`); the same lines in the description of a `fix/` pull request are checked by review.
 7. [instruction] Every Unchanged line of a fix gets a regression test.
 8. [instruction] A phase is handed off only when the tests and checks its done-when names pass locally; the hand-off
    shows their output, not a claim.

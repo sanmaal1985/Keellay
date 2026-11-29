@@ -11,8 +11,8 @@ A change is one unit of work that the owner approved: a folder with a plan and, 
   fails on the second one and it takes the next free number.
 - **Branch:** `<type>/<id>`, e.g. `feat/C0007-session-expiry`. Types follow commit messages: `feat`, `fix`, `docs`,
   `ci`, `chore`, `refactor`, `test`. Work without a change uses `<type>/<topic>`.
-- The pattern is configurable in `.keellay/config.toml`, so a project that keys work by tracker IDs (e.g.
-  `feat/PROJ-123-session-expiry`) keeps them.
+- Planned: the pattern is configurable in `.keellay/config.toml`, so a project that keys work by tracker IDs (e.g.
+  `feat/PROJ-123-session-expiry`) keeps them; until then the check uses the default pattern.
 
 ## Folder
 
@@ -134,5 +134,8 @@ Open changes. Closed and dropped ones are in `archive/`.
 
 `keellay check`: front matter fields and values; status matches the index row; one index row per open change; no
 duplicate numbers; in an open change's plan, every phase has Role, Depends on and Done when, its role is a core role
-or an instance of one, its Depends on names phases the plan has, and a plan past `draft` has phases. Planned: the
-branch name matches an open change (level light: advice, standard: warning, strict: error).
+or an instance of one, its Depends on names phases the plan has, and a plan past `draft` has phases. The branch,
+given with `--branch` or else the checked-out one, is `<type>/<id>` or `<type>/<topic>` in the default pattern, and a
+change it names has a plan, open or archived (level light: advice, standard and strict: warning, never an error
+while the pattern cannot be configured); a `changes` section with no plan, like one outside the project root, keeps
+its plans elsewhere, so the change is not looked up.

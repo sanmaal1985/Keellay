@@ -19,7 +19,18 @@ docs/
 - **Any section can live elsewhere**, the constitution included. `.keellay/config.toml` maps a section to the
   project's own path, so an existing project keeps its documents where they are.
 - **Plans and specs in different repositories.** Deltas live next to the specs: at the same `changes/` path in the
-  specs' repository, while plans stay where they are (see `formats/delta.md`).
+  specs' repository, while plans stay where they are (see `formats/delta.md`). `repositories` under `[check]` lists
+  the other repository by its relative path from the root (`repositories = ["../specs-repo"]`), and `keellay check`
+  then follows the links into it, in its working tree; when it is not checked out, one warning says so. A link that
+  leaves the root into a folder not listed there is not checked.
+- **Check settings** under `[check]`: `links`, the Markdown files and folders outside the sections whose links are
+  checked too, and `repositories`, the neighbouring repositories whose links are followed:
+
+  ```toml
+  [check]
+  links = ["README.md", "docs/architecture.md"]
+  repositories = ["../specs-repo"]
+  ```
 - **`AGENTS.md` is not Keellay's.** Keellay adds one line that links to the constitution and edits nothing else in
   it; agent wiring makes agents that can import a file load the constitution directly.
 - **One resolver.** Tools, checks and generated role files find sections only through `keellay paths`; nothing

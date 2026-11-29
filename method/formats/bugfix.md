@@ -30,5 +30,6 @@ Unchanged: A session with a request every 20 minutes stays open.
 
 ## Checked by
 
-`keellay check` (planned): on a `fix/` branch, a commit message has the Current, Expected and Unchanged lines. The
-test rules are for the review.
+`keellay check --base <ref>`: on a `fix/` branch, one commit after the base has the Current, Expected and Unchanged
+lines, each followed by text, in its message body. The same lines in the description of a `fix/` pull request, and
+the test rules, are for the review: `keellay check` does not read the pull request.

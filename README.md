@@ -46,7 +46,8 @@ uv build           # build the sdist and wheel into dist/
 ```
 
 CI runs the tests, builds the package and smoke-tests the wheel on Linux, macOS and Windows, and runs
-`keellay check` on this repository.
+`keellay check` on this repository with the pull request's base and branch. To run the same check locally:
+`git fetch origin main`, then `uv run keellay check --base origin/main --branch <your branch>`.
 
 Pull requests are squash-merged: the PR title becomes the commit title and the description becomes its body. Branches
 are named `<type>/<change ID>` (`feat/C0007-session-expiry`), or `<type>/<topic>` without a change, with the types
@@ -60,7 +61,7 @@ whole PR. CI fills in what is missing:
 - description lines longer than 72 characters are wrapped, list items with a hanging indent, because GitHub wraps the
   commit body at 72 itself; write a list item or paragraph as one line and let CI wrap it;
 - on `fix/` branches the `Current:`, `Expected:` and `Unchanged:` lines of [the bugfix format](method/formats/bugfix.md)
-  are required.
+  are required in the description, and `keellay check` also requires them in the body of one commit of the branch.
 
 Commits cannot be fixed by CI, so on every branch it fails a pull request with a commit that would bring AI
 attribution into `main`: an attribution line in the message (`Co-Authored-By: Claude`, `Claude-Session:` and the

@@ -119,12 +119,16 @@ class StagedFiles(Source):
 
 
 def is_git_repository(root: Path) -> bool:
-    result = subprocess.run(
-        ["git", "rev-parse", "--is-inside-work-tree"],
-        cwd=root,
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+    """False also where git is not installed, as in a slim CI image: the checks that need git are then skipped."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            cwd=root,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except OSError:
+        return False
     return result.returncode == 0 and result.stdout.strip() == "true"
