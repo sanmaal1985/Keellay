@@ -1,6 +1,9 @@
 name: Pages
 
 # Deploys site/ with the brand icons from assets/brand/ to GitHub Pages.
+#
+# Build and deploy are separate jobs, and deploy first waits until the uploaded artifact is listed: right after an
+# upload the artifacts API can still return none, and deploy-pages then fails at once without a retry.
 
 on:
   push:
@@ -15,17 +18,15 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Assemble the site
@@ -39,5 +40,28 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait until the artifact is listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 30); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" \
+              --jq '.total_count') || count=0
+            if [ "$count" -gt 0 ]; then
+              echo "github-pages listed after $attempt check(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the github-pages artifact was not listed within 60 seconds"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
