@@ -9,9 +9,12 @@ The `keellay check` command: the checks that the formats in `method/formats/` na
 project's artifacts from git hooks and CI. This spec covers front matter, numbers, indexes and links, including links
 into the neighbouring repositories a project lists; the rules inside artifacts that can be read from the files
 themselves: phases of a plan, ideas, lessons, superseded ADRs, PRD areas, the constitution, deltas and requirements;
-and the work the caller gives it from git: the branch against the changes, and the lines of a fix in the commits
-after a base. It never reads a pull request or a git host's API; rules that need one, or the whole git history, are
-left to review. Sections are found through `keellay paths`; a section that does not exist is skipped.
+the role skills of a project: that the skills `keellay roles scaffold` wrote, in the `skills` folder of `[roles]`,
+still say what their contracts say and are filled; and the work the caller gives it from git: the branch against the
+changes, and the lines of a fix in the commits after a base. It never reads a pull request or a git host's API; rules
+that need one, or the whole git history, are left to review. Sections are found through `keellay paths`; a section
+that does not exist is skipped. The `roles` check reads the `skills` folder of `[roles]` instead and is skipped where
+it is not set.
 
 ## Requirements
 
@@ -517,3 +520,47 @@ message body.
 - GIVEN the same branch, and a commit whose body has the Current, Expected and Unchanged lines
 - WHEN `keellay check --base main` runs
 - THEN there is no `commits` finding
+
+### REQ-check-020: Role skills
+
+Where `skills` is set under `[roles]` in `.keellay/config.toml`, the CLI shall report, as check `roles`, at severity
+error, for every folder in that path whose `SKILL.md` has `keellay-contract` under `metadata`: a `name` that is not
+the folder's name, or not `<prefix>-<role>` (with `-<qualifier>` for an instance); a `description` longer than 1024
+characters, or other than `<project> project role: ` followed by the text the contract gives (REQ-roles-002); an
+Owns, Hands off or Rules section that differs from the contract's; a project section of the contract that is missing
+or has no text; a fill marker left at the start of a line outside a code example; a body of 500 lines or more; a file
+in `references/` that the References section does not list, or whose content differs from its source in the method
+when compared with LF line endings; a file the References section lists that `references/` does not hold; and a
+`SKILL.md` whose text names `keellay-contract` but whose front matter cannot be read. Each finding says how to put it
+right. Where `skills` is not set, the check shall be skipped without a finding.
+
+#### Scenario: fill marker left
+
+- GIVEN a skill `shop-architect` whose section Review focus still holds `<!-- keellay:fill Review focus`
+- WHEN `keellay check` runs
+- THEN there is a `roles` error that names `shop-architect/SKILL.md` and Review focus
+
+#### Scenario: rule edited in the skill
+
+- GIVEN a skill `shop-developer` whose Rules section differs from the Rules section of the developer contract in one
+  word
+- WHEN `keellay check` runs
+- THEN there is a `roles` error that names `shop-developer/SKILL.md` and Rules
+
+#### Scenario: skill filled
+
+- GIVEN the four core skills written by `keellay roles scaffold`, with every fill marker replaced by text
+- WHEN `keellay check` runs
+- THEN there is no `roles` finding
+
+#### Scenario: section emptied
+
+- GIVEN a skill `shop-architect` whose section Review focus has no text
+- WHEN `keellay check` runs
+- THEN there is a `roles` error that names Review focus and says to fill it or say why it is not needed
+
+#### Scenario: a skill of the project's own
+
+- GIVEN a folder `.agents/skills/release-notes` whose `SKILL.md` has no `keellay-contract`
+- WHEN `keellay check` runs
+- THEN there is no `roles` finding for it

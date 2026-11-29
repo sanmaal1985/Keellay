@@ -180,7 +180,7 @@ mechanism holds where a reminder depends on the next session reading it.
 | CLI: `--version`, `info`, JSON output | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` | in the interface, reports `not_implemented` |
-| CLI: `roles scaffold` | built — spec `roles`, merged from the change's delta before it closes |
+| CLI: `roles scaffold` | built — [specs/roles.md](specs/roles.md) |
 | CLI: role upgrades, delta merge | planned; commands not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |
 | Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, PRD areas, constitution, deltas, requirements, branch, fix commit lines, role skills | built — [specs/check.md](specs/check.md) |
