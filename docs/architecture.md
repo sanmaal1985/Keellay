@@ -110,13 +110,17 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
 
 ### Role skills: rendered, filled, checked
 
-1. The CLI renders a skill's skeleton from its contract: the required sections, the method's fixed rules, references
-   and a header recorded in the manifest.
+1. `keellay roles scaffold` renders each skill's skeleton from its contract into the `skills` folder of `[roles]`:
+   the front matter, the contract's fixed sections word for word, one fill marker per project section and the copied
+   references, recorded in the manifest. It never overwrites a skill.
 2. An agent fills the marked project sections by Keellay's procedure, from evidence in the repository, and asks the
    owner what it cannot infer.
-3. The CLI checks the structure: every required section is there, no fill markers are left, no names from other
-   projects slipped in, size limits hold, links resolve. Behavioural evals — scenario prompts with expected behaviour —
-   are run by the agent.
+3. The `roles` check of `keellay check` checks the structure: the name and description, the fixed sections against
+   the contract, every project section there and no fill marker left, the size limit, the references listed and
+   identical to their sources. Whether a filled section carries another project's names is left to review.
+   Behavioural evals — scenario prompts with expected behaviour — are run by the agent.
+
+The contracts themselves, and the hand-off table they share, are checked by Keellay's own tests.
 
 **Upgrades.** When the method changes, the CLI re-renders the fixed parts, keeps the filled ones and shows the diff.
 The manifest tells generated content from the project's own edits.
@@ -170,14 +174,15 @@ mechanism holds where a reminder depends on the next session reading it.
 |---|---|
 | Method: layout, levels | decided |
 | Method: formats for change, spec, delta, bugfix, ADR, lesson, PRD, idea, constitution | draft |
-| Method: role contracts | draft |
+| Method: role contracts | draft; checked by Keellay's tests |
 | Method: procedures | planned |
 | CLI: `--version`, `info`, JSON output | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` | in the interface, reports `not_implemented` |
-| CLI: role rendering, upgrades, delta merge | planned; commands not named yet |
+| CLI: `roles scaffold` | built — spec `roles`, merged from the change's delta before it closes |
+| CLI: role upgrades, delta merge | planned; commands not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |
-| Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, PRD areas, constitution, deltas, requirements, branch, fix commit lines | built — [specs/check.md](specs/check.md) |
+| Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, PRD areas, constitution, deltas, requirements, branch, fix commit lines, role skills | built — [specs/check.md](specs/check.md) |
 | Checks: the rest named under "Checked by" in the formats as `keellay check` | planned |
 | Rules named under "Checked by" as checked by review (requirement IDs not reused, a PRD area not removed, the three rules of a constitution, the Current, Expected and Unchanged lines in the description of a `fix/` pull request) | not checked by `keellay check` |
 | Packages on PyPI | not published |

@@ -283,7 +283,8 @@ belong to the role generation procedure (planned).
 ## Checked by
 
 Contracts and hand-offs: Keellay's own tests, run on every change to the method; projects do not write contracts, so
-`keellay check` does not look at them. Generated skills: `keellay check` (planned).
+`keellay check` does not look at them. Generated skills: `keellay check` (`roles`, for the skills in the `skills`
+folder of `[roles]` that name a `keellay-contract`), except where a rule below says review.
 
 - Contracts: front matter fields and values; all sections present and in order; every Owns row is a row of the
   responsibility table with that role, word for word, and every table row of that role is in its Owns (rows done by
@@ -294,6 +295,9 @@ Contracts and hand-offs: Keellay's own tests, run on every change to the method;
 - Hand-offs: every row has an event, From and To; every "Answered by" names existing rows; each contract's Hands off
   is the rows where its role is in From or To, by name or as "any role", "the phase's role" and the like (every row
   for the manager), word for word; every role that is in To has a When active item for the hand-offs addressed to it.
-- Generated skills: front matter valid for the Agent Skills format; `name` with the configured prefix; `description`
-  within 1024 characters and opening with the project; body under 500 lines; no fill markers left; no names from
-  other projects; every file in `references/` listed in References and identical to its source; links resolve.
+- Generated skills: `name` the folder's name, with the configured prefix; `description` within 1024 characters, the
+  project followed by the contract's Purpose and When active, word for word; Owns, Hands off and Rules word for word
+  as in the contract; every project section present; body under 500 lines; no fill markers left; every file in
+  `references/` listed in References, and identical to its source when it comes from the method. Links resolve: the
+  `links` check, with the skills folder listed under `links` in `[check]`. No names from other projects: review,
+  since which words are another project's names cannot be read from the files.

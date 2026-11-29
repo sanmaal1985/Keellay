@@ -89,7 +89,7 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
             f"skill folder already there: {', '.join(existing)}; scaffold never overwrites a skill. Name only the "
             "roles still missing, or remove the folder to scaffold it again (upgrading a skill is not built yet)"
         )
-    references = {item: _references(method, contracts[item.role]) for item in wanted}
+    references = {item: references_of(method, contracts[item.role]) for item in wanted}
     rendered = {
         item: render_skill(contracts[item.role], item, prefix, project.roles.project, references[item])
         for item in wanted
@@ -166,7 +166,7 @@ def _reference_lines(contract: Contract, references: list[Path]) -> list[str]:
     return lines
 
 
-def _references(method: Path, contract: Contract) -> list[Path]:
+def references_of(method: Path, contract: Contract) -> list[Path]:
     """The method files the contract's References name, and the files those link to, in the order first met."""
     found: list[Path] = []
     pending = [name for item in contract.references for name in _REFERENCE_NAME.findall(item)]
