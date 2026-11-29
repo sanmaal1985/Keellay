@@ -87,10 +87,10 @@ renders that contract, and a name `<core role>-<qualifier>` renders an instance 
 ### REQ-roles-005: Skills path
 
 The CLI shall take the skills path from `--skills <path>` or else from `skills` under `[roles]` in
-`.keellay/config.toml`, relative to the project root; when `--skills` is given, it shall also record the path as
-`skills` under `[roles]`, keeping the rest of the file as it was; if neither gives a path, then the CLI shall write
-nothing, report status `error` with a message that names `--skills` and suggests `.agents/skills`, and exit with code
-2.
+`.keellay/config.toml`, as a folder inside the project, relative to its root; when `--skills` is given, it shall also
+record the path as `skills` under `[roles]`, keeping the rest of the file, its line endings and its byte order mark as
+they were; if neither gives a path, then the CLI shall write nothing, report status `error` with a message that names
+`--skills` and suggests `.agents/skills`, and exit with code 2.
 
 #### Scenario: no path anywhere
 
@@ -121,9 +121,11 @@ lowercase words joined by hyphens.
 
 ### REQ-roles-007: No skill overwritten
 
-If a skill folder the command would write already exists, or a name given is neither a core role nor
-`<core role>-<qualifier>`, then the CLI shall write nothing, report status `error` with a message that names the
-folder or the name, and exit with code 2.
+If a skill folder the command would write already exists; a name given is neither a core role nor
+`<core role>-<qualifier>`; the skills path leaves the project root, is absolute or is a file; the prefix is not
+lowercase letters and digits joined by hyphens; or a skill's name would be longer than 64 characters or its
+description longer than 1024, then the CLI shall write nothing, report status `error` with a message that names the
+folder, the name, the path or the setting, and exit with code 2.
 
 #### Scenario: skill already there
 
@@ -137,6 +139,12 @@ folder or the name, and exit with code 2.
 - WHEN `keellay roles scaffold tester` runs
 - THEN the output has `"status": "error"` and a message that names `tester`
 - AND the exit code is 2
+
+#### Scenario: skills outside the project
+
+- WHEN `keellay roles scaffold --skills ../shared/skills` runs
+- THEN the output has `"status": "error"` and a message that names `../shared/skills`
+- AND nothing is written, and the exit code is 2
 
 ### REQ-roles-008: Manifest
 

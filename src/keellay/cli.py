@@ -134,7 +134,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="The branch of the work, checked for the form <type>/<change ID> or <type>/<topic> and for its change; "
         "by default the checked-out branch.",
     )
-    roles = commands.add_parser("roles", help="Work with the project's role skills.")
+    roles = commands.add_parser(
+        "roles", help="Work with the project's role skills: 'roles scaffold' writes their skeleton from the contracts."
+    )
     roles_commands = roles.add_subparsers(dest="roles_command", required=True)
     scaffold_parser = roles_commands.add_parser(
         "scaffold",

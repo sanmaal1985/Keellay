@@ -58,6 +58,56 @@ def test_empty_prefix(capsys, project):
     code, out = run(capsys, "roles", "scaffold")
     assert code == 0
     assert out["skills"] == [f"skills/{role}" for role in CORE]
+    for role in CORE:
+        assert (project / "skills" / role / "SKILL.md").is_file()
+
+
+@pytest.mark.parametrize("skills", ["../shared/skills", "/abs/skills", "C:/skills", "."])
+def test_skills_outside_the_project(capsys, project, skills):
+    code, out = run(capsys, "roles", "scaffold", "--skills", skills)
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert skills in out["message"]
+    assert list(project.iterdir()) == []
+
+
+def test_skills_path_that_is_a_file(capsys, project):
+    (project / "skills").write_text("", encoding="utf-8")
+    code, out = run(capsys, "roles", "scaffold", "--skills", "skills")
+    assert code == EXIT_CONFIG_ERROR
+    assert "is a file" in out["message"]
+
+
+@pytest.mark.parametrize(
+    ("config", "named"),
+    [
+        ('[roles]\nskills = "s"\nprefix = "My Shop/x"\n', "My Shop/x"),
+        ('[roles]\nskills = "s"\nprefix = "' + "a" * 60 + '"\n', "longer than 64"),
+        ('[roles]\nskills = "s"\nproject = "' + "P" * 100 + '"\n', "over 1024"),
+    ],
+)
+def test_settings_that_make_an_invalid_skill(capsys, project, config, named):
+    write_config(project, config)
+    code, out = run(capsys, "roles", "scaffold")
+    assert code == EXIT_CONFIG_ERROR
+    assert named in out["message"]
+    assert not (project / "s").exists()
+
+
+def test_line_endings_and_byte_order_mark_kept(capsys, project):
+    (project / ".keellay").mkdir()
+    config = project / ".keellay" / "config.toml"
+    config.write_bytes(b'\xef\xbb\xbf# shop\r\nlevel = "light"\r\n')
+    code, _ = run(capsys, "roles", "scaffold", "manager", "--skills", "skills")
+    assert code == 0
+    assert config.read_bytes() == b'\xef\xbb\xbf# shop\r\nlevel = "light"\r\n\r\n[roles]\r\nskills = "skills"\r\n'
+
+
+def test_blank_config_gets_only_the_table(capsys, project):
+    write_config(project, "\n\n")
+    code, _ = run(capsys, "roles", "scaffold", "manager", "--skills", "skills")
+    assert code == 0
+    assert (project / ".keellay/config.toml").read_text(encoding="utf-8") == '[roles]\nskills = "skills"\n'
 
 
 def test_architect_skill_from_its_contract(capsys, project):

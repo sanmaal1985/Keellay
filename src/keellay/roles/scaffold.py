@@ -16,9 +16,10 @@ from pathlib import Path
 
 from keellay.checks.markdown import without_code_blocks
 from keellay.paths import CONFIG_FILE, Project
-from keellay.roles.contracts import CORE_ROLES, Contract, method_contracts
+from keellay.roles.contracts import CORE_ROLES, DESCRIPTION_LIMIT, Contract, method_contracts
 
 MANIFEST_FILE = Path(".keellay") / "manifest.json"
+SKILL_NAME_LIMIT = 64  # the Agent Skills format's limit for `name`
 SUGGESTED_SKILLS = ".agents/skills"
 FILL_MARKER = "<!-- keellay:fill "
 # The method's folders a contract's references are looked up in, in this order.
@@ -46,7 +47,7 @@ def wanted_roles(names: list[str]) -> list[Wanted]:
     """The roles to write: the core roles when none are named; a name is a core role or `<core role>-<qualifier>`."""
     if not names:
         return [Wanted(role, None) for role in CORE_ROLES]
-    wanted = []
+    wanted: list[Wanted] = []
     for name in names:
         if name in CORE_ROLES:
             wanted.append(Wanted(name, None))
@@ -71,25 +72,38 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
     except OSError as error:
         raise ScaffoldError(f"the method's contracts cannot be read: {error}") from error
 
-    folders = {item: posixpath.join(skills, item.name(project.roles.prefix)) for item in wanted}
+    prefix = project.roles.prefix
+    if prefix and not _QUALIFIER.match(prefix):
+        raise ScaffoldError(
+            f"prefix {prefix!r} under [roles] must be lowercase letters and digits joined by hyphens, or empty"
+        )
+    if (project.root / skills).is_file():
+        raise ScaffoldError(f"skills path {skills!r} is a file, not a folder")
+    folders = {item: posixpath.join(skills, item.name(prefix)) for item in wanted}
+    for item in wanted:
+        if len(item.name(prefix)) > SKILL_NAME_LIMIT:
+            raise ScaffoldError(f"skill name {item.name(prefix)!r} is longer than {SKILL_NAME_LIMIT} characters")
     existing = [folder for folder in folders.values() if (project.root / folder).exists()]
     if existing:
         raise ScaffoldError(
-            f"skill folder already there: {', '.join(existing)}; scaffold never overwrites a skill (upgrading one is "
-            "not built yet)"
+            f"skill folder already there: {', '.join(existing)}; scaffold never overwrites a skill. Name only the "
+            "roles still missing, or remove the folder to scaffold it again (upgrading a skill is not built yet)"
         )
+    references = {item: _references(method, contracts[item.role]) for item in wanted}
+    rendered = {
+        item: render_skill(contracts[item.role], item, prefix, project.roles.project, references[item])
+        for item in wanted
+    }
     manifest = _read_manifest(project.root)
     config_edit = _config_with_skills(project.root, skills) if skills_arg is not None else None
 
     for item, folder in folders.items():
         contract = contracts[item.role]
-        references = _references(method, contract)
         target = project.root / folder
         (target / "references").mkdir(parents=True)
-        skill = render_skill(contract, item, project.roles.prefix, project.roles.project, references)
-        (target / "SKILL.md").write_text(skill, encoding="utf-8", newline="\n")
-        copied = {}
-        for source in references:
+        (target / "SKILL.md").write_text(rendered[item], encoding="utf-8", newline="\n")
+        copied: dict[str, dict[str, str]] = {}
+        for source in references[item]:
             shutil.copyfile(source, target / "references" / source.name)
             copied[f"references/{source.name}"] = {
                 "source": "method/" + source.relative_to(method).as_posix(),
@@ -108,13 +122,19 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
     if config_edit is not None:
         config_path = project.root / CONFIG_FILE
         config_path.parent.mkdir(parents=True, exist_ok=True)
-        config_path.write_text(config_edit, encoding="utf-8", newline="\n")
+        config_path.write_bytes(config_edit)
     return list(folders.values())
 
 
 def render_skill(contract: Contract, item: Wanted, prefix: str, project: str, references: list[Path]) -> str:
     """The skill's `SKILL.md`: front matter, the contract's fixed sections, the fill markers and the References."""
-    description = contract.description(project).replace("\\", "\\\\").replace('"', '\\"')
+    description = contract.description(project)
+    if len(description) > DESCRIPTION_LIMIT:
+        raise ScaffoldError(
+            f"the description of {item.name(prefix)} would be {len(description)} characters, over "
+            f"{DESCRIPTION_LIMIT}: set a shorter project under [roles]"
+        )
+    description = description.replace("\\", "\\\\").replace('"', '\\"')
     metadata = [f"  keellay-contract: {item.role}", f'  keellay-contract-version: "{contract.version}"']
     if item.qualifier is not None:
         metadata.append(f"  keellay-instance: {item.qualifier}")
@@ -133,8 +153,8 @@ def render_skill(contract: Contract, item: Wanted, prefix: str, project: str, re
 
 def _reference_lines(contract: Contract, references: list[Path]) -> list[str]:
     """The contract's References with each file named as a link into `references/`, then the files they link to."""
-    named = set()
-    lines = []
+    named: set[str] = set()
+    lines: list[str] = []
     for item in contract.references:
         names = _REFERENCE_NAME.findall(item)
         named.update(names)
@@ -176,7 +196,10 @@ def _skills_path(project: Project, skills_arg: str | None) -> str:
             f"no skills path: give --skills <path>, for example --skills {SUGGESTED_SKILLS}, or set skills under "
             f"[roles] in {CONFIG_FILE.as_posix()}"
         )
-    return posixpath.normpath(raw.strip().replace("\\", "/"))
+    skills = posixpath.normpath(raw.strip().replace("\\", "/"))
+    if posixpath.isabs(skills) or re.match(r"^[A-Za-z]:", skills) or skills == "." or skills.startswith("../"):
+        raise ScaffoldError(f"skills path {raw.strip()!r} must be a folder inside the project, relative to its root")
+    return skills
 
 
 def _read_manifest(root: Path) -> dict[str, dict[str, object]]:
@@ -197,15 +220,24 @@ _TABLE_HEADER = re.compile(r"^\s*\[")
 _SKILLS_LINE = re.compile(r"^\s*skills\s*=")
 
 
-def _config_with_skills(root: Path, skills: str) -> str | None:
-    """The config text with `skills` set under `[roles]`, the rest of the file as it was; None when already set.
+def _config_with_skills(root: Path, skills: str) -> bytes | None:
+    """The config with `skills` set under `[roles]`, the rest of the file as it was; None when already set.
 
     The standard library only reads TOML, so the edit is made on the text: a `[roles]` table is appended, or the
     `skills` line inside the existing one is added or replaced. Other forms of `roles` stop the scaffold, and the
-    edited text is parsed again to confirm it says what was meant.
+    edited text is parsed again to confirm it says what was meant. The file's line endings and byte order mark are
+    kept.
     """
     path = root / CONFIG_FILE
-    text = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    raw = path.read_bytes() if path.is_file() else b""
+    bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+    try:
+        text = raw[len(bom) :].decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ScaffoldError(f"{CONFIG_FILE.as_posix()}: not UTF-8: {error}") from error
+    newline = "\r\n" if "\r\n" in text else "\n"
+    if not text.strip():
+        text = ""
     try:
         config = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
@@ -230,11 +262,11 @@ def _config_with_skills(root: Path, skills: str) -> str | None:
             edited.insert(header + 1, value)
         else:
             edited[line] = value
-    result = "\n".join(edited) + "\n"
+    result = newline.join(edited) + newline
     try:
         check = tomllib.loads(result)
     except tomllib.TOMLDecodeError as error:
         raise ScaffoldError(f"{CONFIG_FILE.as_posix()}: setting skills would break the file: {error}") from error
     if check.get("roles", {}).get("skills") != skills:
         raise ScaffoldError(f"{CONFIG_FILE.as_posix()}: skills could not be set under [roles]; set it by hand")
-    return result
+    return bom + result.encode("utf-8")
