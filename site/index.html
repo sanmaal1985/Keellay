@@ -56,7 +56,10 @@ nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between
 /* hero */
 .hero{display:flex;flex-wrap:wrap;gap:56px;align-items:center;padding-block:72px 104px}
 .hero-copy{flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:28px}
-.pill{align-self:flex-start;font-family:var(--mono);font-size:13px;background:var(--hull);border-radius:999px;padding:6px 14px}
+.pill{align-self:flex-start;font-family:var(--mono);font-size:13px;background:var(--hull);color:var(--paper);text-decoration:none;border-radius:999px;padding:6px 14px}
+a.pill:hover{color:var(--paper);background:#24496B}
+.card ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:16px;color:var(--slate)}
+.card.ink ul{color:var(--mist)}
 .hero h1{font-size:clamp(44px,7vw,80px);letter-spacing:-.04em;line-height:.98}
 .lead{font-size:20px;line-height:1.55;color:var(--mist);max-width:560px}
 .ctas{display:flex;flex-wrap:wrap;gap:12px}
@@ -125,6 +128,7 @@ footer .links a:last-child{margin-right:0}
         <span>keellay</span>
       </a>
       <div class="links">
+        <a class="wide" href="#today" title="Jump to: What works today">Today</a>
         <a class="wide" href="#how" title="Jump to: Who does what">How it works</a>
         <a class="wide" href="#levels" title="Jump to: Right-sized ceremony">Levels</a>
         <span class="sep wide" aria-hidden="true"></span>
@@ -136,7 +140,7 @@ footer .links a:last-child{margin-right:0}
 
     <div class="hero" id="top">
       <div class="hero-copy">
-        <span class="pill">Status: design decided, first commands built</span>
+        <a class="pill" href="#today">Early development · not released yet</a>
         <h1>Lay the keel first.</h1>
         <p class="lead">Keellay is a vendor-agnostic, spec-driven development framework for projects built with AI coding agents. It keeps one method — roles, process, artifact formats, gates and checks — and lays it into your project.</p>
         <div class="ctas">
@@ -146,18 +150,21 @@ footer .links a:last-child{margin-right:0}
       </div>
       <div class="term" role="figure" aria-label="Example keellay commands and their JSON output">
         <div class="term-bar"><i></i><i></i><i></i><span>one JSON object per command</span></div>
-<pre><span class="p">$</span> uv run keellay check
-<span class="o">{"command": "check", "status": "ok", "findings": []}</span>
+<pre><span class="p">$</span> uv run keellay roles scaffold --skills .agents/skills
+<span class="o">{"command": "roles scaffold", "status": "ok",
+ "skills": [".agents/skills/shop-product-owner",
+            ".agents/skills/shop-architect",
+            ".agents/skills/shop-developer",
+            ".agents/skills/shop-manager"]}</span>
 
-<span class="p">$</span> uv run keellay paths
-<span class="o">{"command": "paths", "status": "ok",
- "level": "standard",
- "sections": {
-   "specs":   {"path": "docs/specs",   "exists": true},
-   "changes": {"path": "docs/changes", "exists": true}}}</span>
+<span class="p">$</span> uv run keellay check
+<span class="o">{"command": "check", "status": "failed",
+ "findings": [{"check": "roles", "severity": "error",
+   "file": ".agents/skills/shop-architect/SKILL.md", "line": 92,
+   "message": "shop-architect: the section System map still holds its fill marker; …"}, …]}</span>
 
 <span class="p">$</span> uv run keellay init
-<span class="m">not implemented yet</span></pre>
+<span class="o">{"command": "init", "status": "not_implemented", "message": "…"}</span></pre>
       </div>
     </div>
   </div>
@@ -172,6 +179,42 @@ footer .links a:last-child{margin-right:0}
     <div class="text">
       <p>Keellay keeps one <strong>method</strong> versioned in one place. A project does not copy it: <code>keellay init</code> lays the method in — a small configuration, the project's documents and indexes, role skills generated for that project, and checks wired into git hooks and CI.</p>
       <p>Coding agents do the work by reading those files; the owner decides at the gates; the checks hold whatever agent wrote the change.</p>
+    </div>
+  </section>
+
+  <section class="wrap block" id="today">
+    <h2 class="title">What works today</h2>
+    <p class="sub">Keellay is in early development: the method is written and the first commands are built, but <code>init</code> is not, and nothing is published yet. Full status: <a href="https://github.com/sanmaal1985/Keellay/blob/main/docs/architecture.md#status">architecture</a>.</p>
+    <div class="cards c3">
+      <div class="card">
+        <span class="tag" style="color:#B9401A">built</span>
+        <h3>The method</h3>
+        <ul>
+          <li>Contracts for four core roles: product owner, architect, developer, manager</li>
+          <li>Formats for the constitution, PRD, ideas, changes, specs, deltas, fixes, ADRs and lessons</li>
+          <li>Three levels and three change paths</li>
+          <li>The procedure an agent follows to fill a project's role skills</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="tag" style="color:#B9401A">built</span>
+        <h3>The CLI</h3>
+        <ul>
+          <li><code>keellay roles scaffold</code> writes a project's role skills from the contracts for an agent to fill</li>
+          <li><code>keellay check</code> checks artifacts, links, the rules inside them, the branch, fix commits and the role skills, for git hooks and CI</li>
+          <li><code>keellay paths</code> shows where a project's artifacts live</li>
+        </ul>
+      </div>
+      <div class="card ink">
+        <span class="tag" style="color:#E8572A">not yet</span>
+        <h3>Next</h3>
+        <ul>
+          <li><code>keellay init</code> for empty and existing projects</li>
+          <li>Upgrading role skills while keeping what a project filled in, and skill evals</li>
+          <li>Wiring for Claude Code and agents that read <code>AGENTS.md</code></li>
+          <li>A release on PyPI</li>
+        </ul>
+      </div>
     </div>
   </section>
 
