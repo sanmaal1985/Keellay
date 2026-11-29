@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 
 import pytest
 
@@ -126,6 +127,48 @@ def test_skills_not_set(capsys, project):
             "'tester' is not a contract",
             id="contract",
         ),
+        pytest.param(
+            "shop-architect/SKILL.md",
+            "| Design notes of a change (`design.md`) | — |",
+            "| Design notes | — |",
+            "the section Owns differs from the architect contract's; restore it from contracts/architect.md",
+            id="owns",
+        ),
+        pytest.param(
+            "shop-architect/SKILL.md",
+            "| H9 | Path confirmed",
+            "| H9 | Path approved",
+            "the section Hands off differs",
+            id="hands off",
+        ),
+        pytest.param(
+            "shop-manager/SKILL.md",
+            "Shop project role: A dispatcher",
+            "Shop project role: " + "A dispatcher " * 90,
+            "at most 1024",
+            id="long description",
+        ),
+        pytest.param(
+            "shop-architect/SKILL.md",
+            "What Review focus holds in this project.",
+            "",
+            "the project section Review focus is empty; fill it from its evidence, or say in one line why",
+            id="section emptied",
+        ),
+        pytest.param(
+            "shop-architect/SKILL.md",
+            "metadata:\n",
+            "metadata: [\n",
+            "the front matter cannot be read",
+            id="broken front matter",
+        ),
+        pytest.param(
+            "shop-architect/SKILL.md",
+            "What System map holds in this project.",
+            "<!-- keellay:fill System map\n-->",
+            "still holds its fill marker; replace it",
+            id="marker says what to do",
+        ),
     ],
 )
 def test_a_broken_skill_fails(capsys, project, path, old, new, expected):
@@ -163,3 +206,59 @@ def test_reference_with_crlf_line_endings(capsys, project):
     target = project / SKILLS / "shop-architect" / "references" / "change.md"
     target.write_bytes(target.read_bytes().replace(b"\n", b"\r\n"))
     assert roles_findings(capsys) == []
+
+
+def test_name_not_the_one_the_prefix_gives(capsys, project):
+    (project / ".keellay" / "config.toml").write_text(SHOP.replace('"shop"', '"store"'), encoding="utf-8")
+    findings = roles_findings(capsys)
+    assert any("must be the folder's name and 'store-architect'" in finding["message"] for finding in findings)
+
+
+def test_reference_listed_but_missing(capsys, project):
+    (project / SKILLS / "shop-architect" / "references" / "lesson.md").unlink()
+    findings = roles_findings(capsys)
+    assert [finding["message"] for finding in findings] == [
+        "shop-architect: references/lesson.md is listed but missing; copy it again"
+    ]
+
+
+def test_marker_in_a_code_example_is_not_a_marker(capsys, project):
+    edit(
+        project,
+        "shop-architect/SKILL.md",
+        "What Review focus holds in this project.",
+        "Markers look like this:\n\n```\n<!-- keellay:fill Example -->\n```\n\nand `<!-- keellay:fill X -->` inline.",
+    )
+    assert roles_findings(capsys) == []
+
+
+def test_an_instance_filled(capsys, project):
+    assert main(["roles", "scaffold", "developer-flutter"]) == 0
+    capsys.readouterr()
+    skill = project / SKILLS / "shop-developer-flutter" / "SKILL.md"
+    skill.write_text(
+        re.sub(
+            r"<!-- keellay:fill ([^\n]+)\n.*?-->",
+            r"\1 for Flutter.",
+            skill.read_text(encoding="utf-8"),
+            flags=re.DOTALL,
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert roles_findings(capsys) == []
+
+
+def test_a_skill_nested_deeper_is_not_read(capsys, project):
+    deep = project / SKILLS / "group" / "inner"
+    deep.mkdir(parents=True)
+    (deep / "SKILL.md").write_text("---\nname: x\nmetadata:\n  keellay-contract: tester\n---\n", encoding="utf-8")
+    assert roles_findings(capsys) == []
+
+
+def test_staged_skills_in_git(capsys, project):
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=project, check=True)
+    main(["check", "--staged"])
+    out = json.loads(capsys.readouterr().out)
+    assert [finding for finding in out["findings"] if finding["check"] == "roles"] == []

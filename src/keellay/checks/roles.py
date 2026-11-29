@@ -17,7 +17,7 @@ from keellay.checks.source import Source
 from keellay.method_files import method_dir
 from keellay.paths import Project
 from keellay.roles.contracts import DESCRIPTION_LIMIT, Contract, method_contracts
-from keellay.roles.scaffold import FILL_MARKER, ScaffoldError, Wanted, references_of
+from keellay.roles.scaffold import FILL_MARKER, Wanted, references_of
 
 CHECK = "roles"
 BODY_LIMIT = 500  # lines; longer content belongs in references/
@@ -43,16 +43,24 @@ def _check_skill(
     project: Project, source: Source, method: Path, contracts: dict[str, Contract], path: str, folder: str
 ) -> list[Finding]:
     text = source.read(path)
-    try:
-        meta, positions = parse_front_matter(text)
-    except FrontMatterError:
-        return []  # not a skill Keellay wrote; the Agent Skills format is the agent's to check
-    metadata = meta.get("metadata")
-    if not isinstance(metadata, dict) or "keellay-contract" not in metadata:
-        return []
 
     def error(message: str, line: int | None = None) -> Finding:
         return Finding(CHECK, "error", path, line, f"{folder}: {message}")
+
+    try:
+        meta, positions = parse_front_matter(text)
+    except FrontMatterError as problem:
+        # A skill of the project's own is the agent's to check; one that names a contract was written by the scaffold.
+        if "keellay-contract" in text:
+            return [error(f"the front matter cannot be read: {problem}")]
+        return []
+    metadata = meta.get("metadata")
+    if not isinstance(metadata, dict) or "keellay-contract" not in metadata:
+        return []
+    raw = text.splitlines()
+    restore = (
+        f"restore it from contracts/{metadata.get('keellay-contract')}.md in the method (keellay info: method_dir)"
+    )
 
     role = metadata.get("keellay-contract")
     contract = contracts.get(role) if isinstance(role, str) else None
@@ -82,40 +90,67 @@ def _check_skill(
     for title in ("Owns", "Hands off", "Rules"):
         found = section(text, title)
         if found is None:
-            findings.append(error(f"the section {title} is missing"))
+            findings.append(error(f"the section {title} is missing; {restore}"))
         elif found.text().strip("\n") != contract.sections.get(title, ""):
-            findings.append(error(f"the section {title} differs from the {contract.role} contract's", found.line))
+            findings.append(
+                error(f"the section {title} differs from the {contract.role} contract's; {restore}", found.line)
+            )
     for row in contract.project_sections:
-        if section(text, row[0]) is None:
-            findings.append(error(f"the project section {row[0]} is missing"))
+        found = section(text, row[0])
+        if found is None:
+            findings.append(error(f"the project section {row[0]} is missing; add it under its heading `## {row[0]}`"))
+        elif not any(raw[number - 1].strip() for number, _ in found.body):  # a code example counts as text
+            findings.append(
+                error(
+                    f"the project section {row[0]} is empty; fill it from its evidence, or say in one line why the "
+                    "project does not need it",
+                    found.line,
+                )
+            )
 
-    lines = text.splitlines()
+    # The scaffold writes a marker at the start of a line; one shown in a code example is not a marker.
+    lines = without_code_blocks(text)
     for number, line in enumerate(lines, start=1):
-        if FILL_MARKER in line:
-            marked = line.split(FILL_MARKER, 1)[1].split("-->")[0].strip()
-            findings.append(error(f"the section {marked} still holds its fill marker", number))
-    end = next((index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---"), 0)
-    if len(lines) - end - 1 >= BODY_LIMIT:
+        if line.startswith(FILL_MARKER):
+            marked = line[len(FILL_MARKER) :].split("-->")[0].strip()
+            findings.append(
+                error(
+                    f"the section {marked} still holds its fill marker; replace it with what the marker says the "
+                    "section holds, from its evidence, asking the owner what it says to ask",
+                    number,
+                )
+            )
+    body = len(lines) - _front_matter_end(lines) - 1
+    if body >= BODY_LIMIT:
         findings.append(
-            error(f"the body has {len(lines) - end - 1} lines; under {BODY_LIMIT}, the rest in references/")
+            error(f"the body has {body} lines; keep it under {BODY_LIMIT} and move the rest to references/")
         )
 
     findings += _check_references(source, method, contract, path, folder, text)
     return findings
 
 
+def _front_matter_end(lines: list[str]) -> int:
+    """The index of the line that closes the front matter; the skill's front matter has been read, so it exists."""
+    return next((index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---"), 0)
+
+
 def _check_references(
     source: Source, method: Path, contract: Contract, path: str, folder: str, text: str
 ) -> list[Finding]:
-    try:
-        sources = {source_path.name: source_path for source_path in references_of(method, contract)}
-    except ScaffoldError:
-        sources = {}
+    # The method is the one this CLI ships; its contracts' references were checked by Keellay's tests.
+    sources = {source_path.name: source_path for source_path in references_of(method, contract)}
     listed_section = section(text, "References")
     listed = listed_section.text() if listed_section is not None else ""
-    listed_names = set(re.findall(r"\]\(references/([^)\s#]+)", "\n".join(without_code_blocks(listed))))
+    listed_names = set(re.findall(r"\]\((?:\./)?references/([^)\s#]+)", "\n".join(without_code_blocks(listed))))
     folder_path = posixpath.dirname(path)
     findings = []
+    for name in sorted(listed_names):
+        if not source.is_file(posixpath.join(folder_path, "references", name)):
+            line = listed_section.line if listed_section is not None else None
+            findings.append(
+                Finding(CHECK, "error", path, line, f"{folder}: references/{name} is listed but missing; copy it again")
+            )
     for file in source.files_under(posixpath.join(folder_path, "references")):
         name = file[len(folder_path) + len("/references/") :]
         if name not in listed_names:
