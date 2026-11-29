@@ -30,8 +30,8 @@ What works today:
   procedure an agent follows to fill a project's role skills.
 - **`keellay roles scaffold`** — writes a project's role skills from the contracts, with fill markers for the
   sections an agent fills from the project's evidence.
-- **`keellay roles upgrade`** — brings those skills to the current contracts when the method changes, keeping what
-  the project filled in; it shows the diff and writes only with `--apply`.
+- **`keellay roles upgrade`** — brings those skills to the current contracts when the method changes, keeping
+  the text of their project sections; it shows the diff and writes only with `--apply`.
 - **`keellay check`** — checks the artifacts' front matter, numbers, indexes and links (also into a listed
   neighbouring repository), the rules inside them, the branch and fix commits, and the role skills, for git
   hooks and CI; it prints its findings as JSON.

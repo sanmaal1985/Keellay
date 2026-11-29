@@ -89,9 +89,12 @@ the skills copy may have changed, and the `roles` check then reports the skills 
 2. **Show the owner the diffs as text,** with what the upgrade keeps: the text of every project section the contract
    still has, and the project's own files in `references/` with their lines under References. Say what it removes: a
    section the contract no longer has, or one the project added, whose text is in the diff (move what should stay
-   into a project section first, and preview again), and copies of method files the contract no longer needs.
-3. **Apply after the owner's yes.** Run the same command with `--apply`. A project section the contract added holds
-   its fill marker: fill it by step 3 above, and run the check of step 4.
+   into a project section first, and preview again), and copies of method files the contract no longer needs. Say
+   what it reverts: any edit to the contract's fixed parts or to a copied reference. A section the contract added
+   shows as added lines holding a fill marker. A long diff may be summarised this way, with the whole of it shown
+   when the owner asks.
+3. **Apply after the owner's yes.** Run the same command with `--apply`, then the check of step 4. A section the
+   contract added holds its fill marker: fill it by step 3 above and hand it over by step 5.
 
 Project setup needs the owner's yes; this procedure is that setup for the role skills, and the upgrade keeps them
 current. Agent wiring, which makes each agent load the skills from the `skills` folder, is not part of it.

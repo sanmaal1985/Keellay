@@ -220,7 +220,7 @@ def test_reference_listed_but_missing(capsys, project):
     findings = roles_findings(capsys)
     assert [finding["message"] for finding in findings] == [
         "shop-architect: references/lesson.md is listed but missing; copy it again from formats/lesson.md in the "
-        "method (keellay info: method_dir)"
+        "method (keellay info: method_dir), or run keellay roles upgrade"
     ]
 
 
@@ -257,7 +257,7 @@ def test_references_section_alone_removed_is_reported_once(capsys, project):
     findings = roles_findings(capsys)
     assert [finding["message"] for finding in findings] == [
         "shop-architect: the section References is missing; list each file of references/ with when to read it, as "
-        "`keellay roles scaffold` writes the section"
+        "`keellay roles scaffold` writes the section, or run keellay roles upgrade"
     ]
 
 
@@ -279,7 +279,8 @@ def test_references_section_without_a_file_the_contract_needs(capsys, project):
     findings = roles_findings(capsys)
     assert [finding["message"] for finding in findings] == [
         "shop-architect: the section References does not list references/change.md, which the contract needs; list "
-        "it and copy it again from formats/change.md in the method (keellay info: method_dir)"
+        "it and copy it again from formats/change.md in the method (keellay info: method_dir), or run keellay roles "
+        "upgrade"
     ]
 
 
