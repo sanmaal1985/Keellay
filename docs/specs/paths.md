@@ -8,7 +8,7 @@ prefix: paths
 The `keellay paths` command: where a project's root is, which level it runs at and where each artifact section
 lives, from the defaults in `method/layout.md` and the project's `.keellay/config.toml`. Checks and other commands
 find sections only through it. The sections are `constitution` (a file), `product`, `specs`, `changes`, `adr` and
-`lessons`.
+`lessons`; the role settings under `[roles]` are reported with them.
 
 ## Requirements
 
@@ -54,9 +54,9 @@ and that path, relative to the root, in place of the default; a section mapped t
 
 ### REQ-paths-004: Invalid config
 
-If `.keellay/config.toml` cannot be parsed, names an unknown level or section, or gives a section a value that is
-neither a path nor `false`, then the CLI shall report status `error` with a message that names the problem, and exit
-with code 2.
+If `.keellay/config.toml` cannot be parsed, names an unknown level or section, gives a section a value that is
+neither a path nor `false`, or has under `[roles]` an unknown key or a `skills`, `prefix` or `project` that is not a
+string, then the CLI shall report status `error` with a message that names the problem, and exit with code 2.
 
 #### Scenario: unknown level
 
@@ -64,3 +64,22 @@ with code 2.
 - WHEN `keellay paths` runs
 - THEN the output has `"status": "error"` and a message that names `medium`
 - AND the exit code is 2
+
+#### Scenario: unknown roles key
+
+- GIVEN `.keellay/config.toml` with `dir = "skills"` under `[roles]`
+- WHEN `keellay paths` runs
+- THEN the output has `"status": "error"` and a message that names `dir`
+- AND the exit code is 2
+
+### REQ-paths-005: Role settings
+
+When `keellay paths` runs, the CLI shall also report `roles` with `skills` (the path under `[roles]`, relative to the
+root, or null when it is not set), `prefix` and `project`, each from `[roles]` in `.keellay/config.toml` or from its
+default (REQ-roles-006).
+
+#### Scenario: roles without a config
+
+- GIVEN a project root folder `shop` without `.keellay/config.toml`
+- WHEN `keellay paths` runs
+- THEN `roles` is `{"skills": null, "prefix": "shop", "project": "shop"}`

@@ -83,6 +83,7 @@ def run_checks(project: Project, source: Source, work: Work | None = None) -> li
         phases,
         prd,
         requirements,
+        roles,
     )
 
     work = work or Work()
@@ -103,4 +104,5 @@ def run_checks(project: Project, source: Source, work: Work | None = None) -> li
     findings += requirements.check(project, found, source)
     findings += branch.check(project, found, work.branch)
     findings += commits.check(work)
+    findings += roles.check(project, source)
     return sorted(findings, key=lambda f: (f.file, f.line or 0, f.check, f.message))

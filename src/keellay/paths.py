@@ -4,6 +4,7 @@ Defaults follow `method/layout.md`; a project overrides them in `.keellay/config
 """
 
 import posixpath
+import re
 import subprocess
 import tomllib
 from dataclasses import dataclass
@@ -39,11 +40,21 @@ class Section:
 
 
 @dataclass(frozen=True)
+class Roles:
+    """The `[roles]` settings: where the role skills go and how they are named."""
+
+    skills: str | None  # relative to the root, with `/`; None until the project sets it
+    prefix: str  # may be empty: the skills are then named after the role alone
+    project: str  # the project's name as a skill's description opens with it
+
+
+@dataclass(frozen=True)
 class Project:
     root: Path
     level: str
     sections: dict[str, Section]
     config: dict[str, Any]
+    roles: Roles
 
 
 def find_root(cwd: Path | None = None) -> Path:
@@ -91,7 +102,35 @@ def load_project(root: Path | None = None, config_text: str | None = None, confi
             sections[name] = Section(posixpath.normpath(value.strip().replace("\\", "/")))
         else:
             raise ConfigError(f"{CONFIG_FILE.as_posix()}: section {name!r} must be a path or false, not {value!r}")
-    return Project(root=root, level=level, sections=sections, config=config)
+    return Project(root=root, level=level, sections=sections, config=config, roles=_roles(root, config))
+
+
+ROLE_SETTINGS = ("skills", "prefix", "project")
+
+
+def default_prefix(name: str) -> str:
+    """The project's name in lowercase words joined by hyphens: `My Shop` gives `my-shop`."""
+    return "-".join(re.findall(r"[a-z0-9]+", name.lower()))
+
+
+def _roles(root: Path, config: dict[str, Any]) -> Roles:
+    settings = config.get("roles", {})
+    if not isinstance(settings, dict):
+        raise ConfigError(f"{CONFIG_FILE.as_posix()}: [roles] must be a table")
+    for key, value in settings.items():
+        if key not in ROLE_SETTINGS:
+            raise ConfigError(
+                f"{CONFIG_FILE.as_posix()}: unknown key {key!r} under [roles]; "
+                f"expected one of {', '.join(ROLE_SETTINGS)}"
+            )
+        if not isinstance(value, str):
+            raise ConfigError(f"{CONFIG_FILE.as_posix()}: {key!r} under [roles] must be a string, not {value!r}")
+    skills = settings.get("skills", "").strip()
+    return Roles(
+        skills=posixpath.normpath(skills.replace("\\", "/")) if skills else None,
+        prefix=settings.get("prefix", default_prefix(root.name)).strip(),
+        project=settings.get("project", root.name).strip() or root.name,
+    )
 
 
 def _read_config(root: Path) -> dict[str, Any]:

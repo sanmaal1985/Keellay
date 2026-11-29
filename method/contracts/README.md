@@ -234,8 +234,8 @@ and the texts users read.
 ## Skill from a contract
 
 The generated skill is a folder in the open Agent Skills format, named `<prefix>-<role>`; the prefix comes from
-`.keellay/config.toml`, its default is the project name in lowercase words joined by hyphens, and it may be empty. An
-instance is named `<prefix>-<core role>-<qualifier>`.
+`.keellay/config.toml`, its default is the root folder's name in lowercase words joined by hyphens, and it may be
+empty. An instance is named `<prefix>-<core role>-<qualifier>`.
 
 ```
 shop-architect/
@@ -274,15 +274,28 @@ metadata:
 
 Plan phases keep naming the role (`Role: architect`); `metadata.keellay-contract` links the skill to its contract.
 
-The CLI renders the skeleton — front matter, the fixed sections, the headings of the project sections, the copied
-references — and records the contract, its version and each copied reference with its source and hash in
-`.keellay/manifest.json`. The agent fills the project sections. On upgrade the CLI re-renders the fixed parts, copies
-changed references again and keeps the filled sections. How filled sections are marked and how scenarios run as evals
-belong to the role generation procedure (planned).
+`keellay roles scaffold` renders the skeleton — front matter, the fixed sections, the headings of the project
+sections, each with a fill marker, the copied references — and records the contract, its version and each copied
+reference with its source and hash in `.keellay/manifest.json`. A fill marker is an HTML comment that holds the row
+of the Project sections table, so the agent has it where it writes and a rendered skill does not show it:
+
+```markdown
+<!-- keellay:fill Build and test
+- Holds: commands that build the project and run its tests
+- Evidence: build files, CI workflows, README
+- Ask the owner: which command is the one to trust, when several disagree
+-->
+```
+
+The agent replaces each marker with the section's text by the
+[role generation procedure](../procedures/role-generation.md). On upgrade (planned) the CLI re-renders the fixed
+parts, copies changed references again and keeps the filled sections; how scenarios run as evals is planned too.
 
 ## Checked by
 
-`keellay check` (planned).
+Contracts and hand-offs: Keellay's own tests, run on every change to the method; projects do not write contracts, so
+`keellay check` does not look at them. Generated skills: `keellay check` (`roles`, for the skills in the `skills`
+folder of `[roles]` that name a `keellay-contract`), except where a rule below says review.
 
 - Contracts: front matter fields and values; all sections present and in order; every Owns row is a row of the
   responsibility table with that role, word for word, and every table row of that role is in its Owns (rows done by
@@ -291,8 +304,11 @@ belong to the role generation procedure (planned).
   and When active fit a description of at most 1024 characters with a project prefix of up to 30; three to five
   triggers of each kind; three to five behaviour scenarios, each with WHEN and THEN.
 - Hand-offs: every row has an event, From and To; every "Answered by" names existing rows; each contract's Hands off
-  is the rows where its role is in From or To (every row for the manager), word for word; every role that is in To
-  has a When active item for the hand-offs addressed to it.
-- Generated skills: front matter valid for the Agent Skills format; `name` with the configured prefix; `description`
-  within 1024 characters and opening with the project; body under 500 lines; no fill markers left; no names from
-  other projects; every file in `references/` listed in References and identical to its source; links resolve.
+  is the rows where its role is in From or To, by name or as "any role", "the phase's role" and the like (every row
+  for the manager), word for word; every role that is in To has a When active item for the hand-offs addressed to it.
+- Generated skills: `name` the folder's name, with the configured prefix; `description` within 1024 characters, the
+  project followed by the contract's Purpose and When active, word for word; Owns, Hands off and Rules word for word
+  as in the contract; every project section present; body under 500 lines; no fill markers left; every file in
+  `references/` listed in References, and identical to its source when it comes from the method. Links resolve: the
+  `links` check, with the skills folder listed under `links` in `[check]`. No names from other projects: review,
+  since which words are another project's names cannot be read from the files.

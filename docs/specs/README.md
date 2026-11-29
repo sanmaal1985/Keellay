@@ -5,5 +5,6 @@ What Keellay does now, one file per capability. The format is [method/formats/sp
 | Capability | Covers |
 |---|---|
 | [cli](cli.md) | The `keellay` command: version, output contract, `info`, commands not built yet |
-| [paths](paths.md) | `keellay paths`: the project's root, level and sections, from defaults and `.keellay/config.toml` |
-| [check](check.md) | `keellay check`: front matter, numbers, indexes, links and the rules inside artifacts, on the working tree or the staged files; the branch and the fix commit lines from git |
+| [paths](paths.md) | `keellay paths`: the project's root, level, sections and role settings, from defaults and `.keellay/config.toml` |
+| [check](check.md) | `keellay check`: front matter, numbers, indexes, links, the rules inside artifacts and role skills, on the working tree or the staged files; the branch and the fix commit lines from git |
+| [roles](roles.md) | `keellay roles scaffold`: a project's role skills written from the contracts, with fill markers in the project sections, and the manifest |
