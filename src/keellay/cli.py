@@ -11,6 +11,7 @@ from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repos
 from keellay.checks.work import read_work
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, ConfigError, find_root, load_project
+from keellay.roles.scaffold import ScaffoldError, scaffold
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -54,8 +55,21 @@ def _paths() -> int:
             "root": project.root.as_posix(),
             "level": project.level,
             "sections": sections,
+            "roles": {"skills": project.roles.skills, "prefix": project.roles.prefix, "project": project.roles.project},
         }
     )
+    return EXIT_OK
+
+
+def _roles_scaffold(args: argparse.Namespace) -> int:
+    command = "roles scaffold"
+    try:
+        project = load_project()
+        written = scaffold(project, method_dir()[0], args.roles, args.skills)
+    except (ConfigError, ScaffoldError) as problem:
+        _emit({"command": command, "status": "error", "message": str(problem)})
+        return EXIT_CONFIG_ERROR
+    _emit({"command": command, "status": "ok", "skills": written})
     return EXIT_OK
 
 
@@ -120,6 +134,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="The branch of the work, checked for the form <type>/<change ID> or <type>/<topic> and for its change; "
         "by default the checked-out branch.",
     )
+    roles = commands.add_parser("roles", help="Work with the project's role skills.")
+    roles_commands = roles.add_subparsers(dest="roles_command", required=True)
+    scaffold_parser = roles_commands.add_parser(
+        "scaffold",
+        help="Write the skeleton of the role skills from the contracts, with fill markers in the project sections.",
+    )
+    scaffold_parser.add_argument(
+        "roles",
+        nargs="*",
+        metavar="ROLE",
+        help="Core roles or instances (<core role>-<qualifier>) to write; by default the four core roles.",
+    )
+    scaffold_parser.add_argument(
+        "--skills",
+        metavar="PATH",
+        help="The folder the skills go to, relative to the project root, recorded as skills under [roles] in "
+        ".keellay/config.toml; for example .agents/skills.",
+    )
     for name, summary in PLANNED.items():
         commands.add_parser(name, help=f"(not implemented) {summary}")
     return parser
@@ -133,4 +165,6 @@ def main(argv: list[str] | None = None) -> int:
         return _paths()
     if args.command == "check":
         return _check(args)
+    if args.command == "roles":
+        return _roles_scaffold(args)
     return _planned(args.command)

@@ -12,7 +12,7 @@ docs/
   adr/               append-only ADRs, index of what is in force
   lessons/           one file per lesson, active-lessons index
 .keellay/
-  config.toml        method version, level, section paths, check settings, adapters
+  config.toml        method version, level, section paths, check settings, role settings, adapters
   manifest.json      generated files with contract version and content hash
 ```
 
@@ -37,5 +37,17 @@ docs/
   hardcodes a path.
 - **Brownfield.** `keellay init` detects existing sections and proposes, per section, to map it in place or move it
   to the default. Nothing is written before the owner's yes.
-- **Role files** go where each adapter expects them; the manifest tracks them so upgrades can tell generated content
-  from the project's edits.
+- **Role settings** under `[roles]`: `skills`, the folder the role skills go to, relative to the root, set once when
+  they are first scaffolded (`keellay roles scaffold --skills <path>` records it; `.agents/skills` is the folder
+  several agents read); `prefix`, the start of each skill's name (`shop-architect`), by default the root folder's name
+  in lowercase words joined by hyphens, and may be empty; `project`, the project's name a skill's description opens
+  with, by default the root folder's name:
+
+  ```toml
+  [roles]
+  skills = ".agents/skills"
+  prefix = "shop"
+  project = "Shop"
+  ```
+- **Role files** go to the `skills` folder; agent wiring makes each agent find them there. The manifest tracks them so
+  upgrades can tell generated content from the project's edits.
