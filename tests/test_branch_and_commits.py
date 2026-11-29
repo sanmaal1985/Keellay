@@ -91,6 +91,7 @@ def test_current_branch_is_read_from_the_repository(capsys, monkeypatch, project
 def test_base_that_does_not_exist(capsys, monkeypatch, project):
     code, out = run_check(project, capsys, monkeypatch, "--base", "no-such-ref")
     assert code == 2 and out["status"] == "error" and "no-such-ref" in out["message"]
+    assert "git fetch" in out["message"]  # the likely cause locally: origin/main not fetched
     assert "findings" not in out
 
 
@@ -119,6 +120,7 @@ def test_branch_names_a_change_that_does_not_exist(capsys, monkeypatch, project)
     _, out = run_check(project, capsys, monkeypatch, "--branch", "feat/C0042-x")
     [finding] = found(out, "branch")
     assert finding["severity"] == "warning" and "C0042-x" in finding["message"]
+    assert "rename the branch" in finding["message"]
     assert finding["file"] == "docs/changes"
 
 
@@ -137,6 +139,7 @@ def test_severity_by_level(capsys, monkeypatch, project, level, severity):
     code, out = run_check(project, capsys, monkeypatch, "--branch", "work-in-progress")
     [finding] = found(out, "branch")
     assert finding["severity"] == severity and "work-in-progress" in finding["message"]
+    assert "git branch -m" in finding["message"]
     assert code == 0
 
 

@@ -43,7 +43,7 @@ def check(project: Project, artifacts: list[Artifact], branch: str | None) -> li
                 ".",
                 None,
                 f"branch `{branch}` is neither `<type>/<change ID>` nor `<type>/<topic>` with a type of "
-                f"{', '.join(TYPES)}",
+                f"{', '.join(TYPES)}; rename it, for example with `git branch -m feat/<topic>`",
             )
         ]
     plans = {artifact.name_id for artifact in artifacts if artifact.kind == "change"}
@@ -55,7 +55,8 @@ def check(project: Project, artifacts: list[Artifact], branch: str | None) -> li
                 severity,
                 changes,
                 None,
-                f"branch `{branch}` names change `{rest}`, which has no plan, open or archived",
+                f"branch `{branch}` names change `{rest}`, which has no plan, open or archived; rename the branch "
+                "after the change it serves, or to `<type>/<topic>` for work without a change",
             )
         ]
     return []

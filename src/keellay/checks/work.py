@@ -44,10 +44,13 @@ def read_work(root: Path, in_git: bool, base: str | None, branch: str | None) ->
 def _commits(root: Path, base: str) -> tuple[Commit, ...]:
     resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
     if resolved is None:
-        raise ConfigError(f"--base {base!r} does not resolve to a commit")
+        raise ConfigError(
+            f"--base {base!r} does not resolve to a commit; if it is a remote branch, fetch it first, as "
+            "`git fetch origin main` does for `origin/main`"
+        )
     out = _git(root, "log", "-z", f"--format={_LOG_FORMAT}", f"{resolved.strip()}..HEAD")
     if out is None:
-        raise ConfigError(f"git log failed for the commits after {base!r}")
+        raise ConfigError(f"git log failed for the commits after {base!r}; run `git log {base}..HEAD` to see why")
     fields = out.split("\0")
     if fields and fields[-1] == "":
         fields.pop()  # the NUL after the last commit

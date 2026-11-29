@@ -104,7 +104,9 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("info", help="Show the version and where the method files are.")
     commands.add_parser("paths", help="Show the project's root, level and where each artifact section lives.")
-    check = commands.add_parser("check", help="Check the project's artifacts against their formats.")
+    check = commands.add_parser(
+        "check", help="Check the project's artifacts against their formats, and the branch and commits of the work."
+    )
     check.add_argument("--staged", action="store_true", help="Check the files as staged in git, for a pre-commit hook.")
     check.add_argument(
         "--base",
@@ -112,7 +114,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Check the commits reachable from HEAD and not from this ref: on a fix/ branch, one of them carries the "
         "Current, Expected and Unchanged lines.",
     )
-    check.add_argument("--branch", metavar="NAME", help="The branch of the work; by default the checked-out branch.")
+    check.add_argument(
+        "--branch",
+        metavar="NAME",
+        help="The branch of the work, checked for the form <type>/<change ID> or <type>/<topic> and for its change; "
+        "by default the checked-out branch.",
+    )
     for name, summary in PLANNED.items():
         commands.add_parser(name, help=f"(not implemented) {summary}")
     return parser

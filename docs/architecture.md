@@ -179,5 +179,5 @@ mechanism holds where a reminder depends on the next session reading it.
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |
 | Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, PRD areas, constitution, deltas, requirements, branch, fix commit lines | built — [specs/check.md](specs/check.md) |
 | Checks: the rest named under "Checked by" in the formats as `keellay check` | planned |
-| Rules named under "Checked by" as checked by review (requirement IDs not reused, a PRD area not removed, the three rules of a constitution) | not checked by `keellay check` |
+| Rules named under "Checked by" as checked by review (requirement IDs not reused, a PRD area not removed, the three rules of a constitution, the Current, Expected and Unchanged lines in the description of a `fix/` pull request) | not checked by `keellay check` |
 | Packages on PyPI | not published |
