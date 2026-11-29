@@ -144,12 +144,23 @@ def _check_references(
     listed = listed_section.text() if listed_section is not None else ""
     listed_names = set(re.findall(r"\]\((?:\./)?references/([^)\s#]+)", "\n".join(without_code_blocks(listed))))
     folder_path = posixpath.dirname(path)
+
+    def copy_again(name: str) -> str:
+        method_file = sources.get(name)
+        if method_file is None:  # a reference of the project's own has no source in the method
+            return "restore it"
+        return (
+            f"copy it again from {method_file.relative_to(method).as_posix()} in the method (keellay info: method_dir)"
+        )
+
     findings = []
     for name in sorted(listed_names):
         if not source.is_file(posixpath.join(folder_path, "references", name)):
             line = listed_section.line if listed_section is not None else None
             findings.append(
-                Finding(CHECK, "error", path, line, f"{folder}: references/{name} is listed but missing; copy it again")
+                Finding(
+                    CHECK, "error", path, line, f"{folder}: references/{name} is listed but missing; {copy_again(name)}"
+                )
             )
     for file in source.files_under(posixpath.join(folder_path, "references")):
         name = file[len(folder_path) + len("/references/") :]
@@ -167,7 +178,7 @@ def _check_references(
                     "error",
                     file,
                     None,
-                    f"{folder}: references/{name} differs from its source in the method; copy it again",
+                    f"{folder}: references/{name} differs from its source in the method; {copy_again(name)}",
                 )
             )
     return findings

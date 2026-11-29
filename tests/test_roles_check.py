@@ -181,7 +181,7 @@ def test_reference_differs_from_its_source(capsys, project):
     edit(project, "shop-architect/references/change.md", "# Change", "# Changes")
     findings = roles_findings(capsys)
     assert [finding["file"] for finding in findings] == [f"{SKILLS}/shop-architect/references/change.md"]
-    assert "differs from its source" in findings[0]["message"]
+    assert "differs from its source in the method; copy it again from formats/change.md" in findings[0]["message"]
 
 
 def test_reference_not_listed(capsys, project):
@@ -218,7 +218,21 @@ def test_reference_listed_but_missing(capsys, project):
     (project / SKILLS / "shop-architect" / "references" / "lesson.md").unlink()
     findings = roles_findings(capsys)
     assert [finding["message"] for finding in findings] == [
-        "shop-architect: references/lesson.md is listed but missing; copy it again"
+        "shop-architect: references/lesson.md is listed but missing; copy it again from formats/lesson.md in the "
+        "method (keellay info: method_dir)"
+    ]
+
+
+def test_a_reference_of_the_projects_own_listed_but_missing(capsys, project):
+    edit(
+        project,
+        "shop-developer/SKILL.md",
+        "## References\n\n",
+        "## References\n\n- [python.md](references/python.md) — before writing Python.\n",
+    )
+    findings = roles_findings(capsys)
+    assert [finding["message"] for finding in findings] == [
+        "shop-developer: references/python.md is listed but missing; restore it"
     ]
 
 
