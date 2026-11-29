@@ -123,8 +123,10 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
 
 The contracts themselves, and the hand-off table they share, are checked by Keellay's own tests.
 
-**Upgrades.** When the method changes, the CLI re-renders the fixed parts, keeps the filled ones and shows the diff.
-The manifest tells generated content from the project's own edits.
+**Upgrades.** When the method changes, `keellay roles upgrade` re-renders the fixed parts and copies the references
+again, keeps the text of the project sections and the project's own references, and shows the diff; it writes only
+with `--apply`, after the owner has seen it ([role generation procedure](../method/procedures/role-generation.md),
+Upgrade). The manifest tells the files the CLI copied from the project's own.
 
 ### A change, from request to close
 
@@ -180,8 +182,8 @@ mechanism holds where a reminder depends on the next session reading it.
 | CLI: `--version`, `info`, JSON output | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` | in the interface, reports `not_implemented` |
-| CLI: `roles scaffold` | built — [specs/roles.md](specs/roles.md) |
-| CLI: role upgrades, delta merge | planned; commands not named yet |
+| CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
+| CLI: delta merge | planned; command not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |
 | Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, PRD areas, constitution, deltas, requirements, branch, fix commit lines, role skills | built — [specs/check.md](specs/check.md) |
 | Checks: the rest named under "Checked by" in the formats as `keellay check` | planned |

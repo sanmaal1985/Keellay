@@ -288,8 +288,9 @@ of the Project sections table, so the agent has it where it writes and a rendere
 ```
 
 The agent replaces each marker with the section's text by the
-[role generation procedure](../procedures/role-generation.md). On upgrade (planned) the CLI re-renders the fixed
-parts, copies changed references again and keeps the filled sections; how scenarios run as evals is planned too.
+[role generation procedure](../procedures/role-generation.md). When the method changes, `keellay roles upgrade`
+re-renders the fixed parts, copies changed references again and keeps the filled sections, showing the diff before
+it writes anything (the procedure's Upgrade section); how scenarios run as evals is planned.
 
 ## Checked by
 

@@ -2,7 +2,8 @@
 
 How an agent gives a project its role skills: the CLI writes each skill's skeleton from its contract, the agent fills
 the project sections from the project's evidence and the owner's answers, and `keellay check` confirms the result.
-Run it when a project gets its core roles, and again for each instance the owner adds (`developer-flutter`).
+Run it when a project gets its core roles, and again for each instance the owner adds (`developer-flutter`); when the
+method changes, its last section brings the skills to the new contracts.
 
 The contracts, the schema of a skill and what the CLI writes are in `contracts/README.md` of the method; `keellay info`
 gives the method's folder (`method_dir`). This file is copied into a skill's `references/`, so it names the method's
@@ -33,9 +34,8 @@ files rather than linking to them. The `keellay` CLI must be installed in the pr
 2. **Scaffold.** Run `keellay roles scaffold --skills <skills>` for the core roles, or
    `keellay roles scaffold <role> ...` for the ones named (an instance is `<core role>-<qualifier>`). It writes each
    skill's folder with the contract's fixed sections, one fill marker per project section and the copied references,
-   records them in `.keellay/manifest.json`, and stops without writing anything if a skill's folder exists. A folder
-   the owner wants replaced is moved out of the skills folder first, with the owner's yes; its filled sections are the
-   first evidence for the new ones.
+   records them in `.keellay/manifest.json`, and stops without writing anything if a skill's folder exists. A skill
+   that exists is brought to the current contract by the upgrade below, not scaffolded again.
 3. **Fill each project section.** A marker reads:
 
    ```markdown
@@ -77,6 +77,21 @@ files rather than linking to them. The `keellay` CLI must be installed in the pr
 5. **Hand over for review.** Show the owner the filled sections and the answers they came from. Review reads them
    for what the check cannot: a fact the evidence does not support, and names from another project.
 
-Project setup needs the owner's yes; this procedure is that setup for the role skills. Agent wiring, which makes each
-agent load the skills from the `skills` folder, and the upgrade of skills when the method changes are not part of
-it.
+## Upgrade
+
+Run it when the method changes, after a new version of the `keellay` CLI is installed: the contracts and the files
+the skills copy may have changed, and the `roles` check then reports the skills that no longer match.
+
+1. **Preview.** Run `keellay roles upgrade`, or `keellay roles upgrade <role> ...` for the ones named. It writes
+   nothing. For each skill it lists every file it would modify, add or remove with its unified diff, and the skills
+   already current under `unchanged`; `manifest_update` alone means only the record in `.keellay/manifest.json`
+   changes.
+2. **Show the owner the diffs as text,** with what the upgrade keeps: the text of every project section the contract
+   still has, and the project's own files in `references/` with their lines under References. Say what it removes: a
+   section the contract no longer has, or one the project added, whose text is in the diff (move what should stay
+   into a project section first, and preview again), and copies of method files the contract no longer needs.
+3. **Apply after the owner's yes.** Run the same command with `--apply`. A project section the contract added holds
+   its fill marker: fill it by step 3 above, and run the check of step 4.
+
+Project setup needs the owner's yes; this procedure is that setup for the role skills, and the upgrade keeps them
+current. Agent wiring, which makes each agent load the skills from the `skills` folder, is not part of it.
