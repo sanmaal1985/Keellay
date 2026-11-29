@@ -12,6 +12,7 @@ from keellay.checks.work import read_work
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, ConfigError, find_root, load_project
 from keellay.roles.scaffold import ScaffoldError, scaffold
+from keellay.roles.upgrade import upgrade
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -73,6 +74,46 @@ def _roles_scaffold(args: argparse.Namespace) -> int:
         _emit({"command": command, "status": "error", "message": f"a file could not be written: {problem}"})
         return EXIT_CONFIG_ERROR
     _emit({"command": command, "status": "ok", "skills": written})
+    return EXIT_OK
+
+
+def _roles_upgrade(args: argparse.Namespace) -> int:
+    command = "roles upgrade"
+    try:
+        project = load_project()
+        changed, unchanged = upgrade(project, method_dir()[0], args.roles, args.apply)
+    except (ConfigError, ScaffoldError) as problem:
+        _emit({"command": command, "status": "error", "message": str(problem)})
+        return EXIT_CONFIG_ERROR
+    except OSError as problem:  # everything was read first; a disk or permission failure is the user's to fix
+        message = f"a file could not be read or written: {problem}"
+        if args.apply:  # the files are written one by one, so some may be
+            message += "; some files may already be written: fix the cause and run it again, or restore them from git"
+        _emit({"command": command, "status": "error", "message": message})
+        return EXIT_CONFIG_ERROR
+    _emit(
+        {
+            "command": command,
+            "status": "ok",
+            "applied": args.apply,
+            "skills": [
+                {
+                    "skill": skill.folder,
+                    "files": [
+                        {"path": change.path, "action": change.action, "diff": change.diff} for change in skill.changes
+                    ],
+                    "manifest_update": skill.manifest_outdated,
+                }
+                for skill in changed
+            ],
+            "unchanged": unchanged,
+            **(
+                {"message": f"no skill the scaffold wrote is in {project.roles.skills}; write them with roles scaffold"}
+                if not changed and not unchanged
+                else {}
+            ),
+        }
+    )
     return EXIT_OK
 
 
@@ -138,7 +179,9 @@ def build_parser() -> argparse.ArgumentParser:
         "by default the checked-out branch.",
     )
     roles = commands.add_parser(
-        "roles", help="Work with the project's role skills: 'roles scaffold' writes their skeleton from the contracts."
+        "roles",
+        help="Work with the project's role skills: 'roles scaffold' writes their skeleton from the contracts, "
+        "'roles upgrade' brings them to the current contracts.",
     )
     roles_commands = roles.add_subparsers(dest="roles_command", required=True)
     scaffold_parser = roles_commands.add_parser(
@@ -159,6 +202,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="The folder the skills go to, relative to the project root, recorded as skills under [roles] in "
         ".keellay/config.toml; for example .agents/skills.",
     )
+    upgrade_parser = roles_commands.add_parser(
+        "upgrade",
+        help="Bring the role skills to the current contracts, keeping the text of their project sections; without "
+        "--apply, only show the diff.",
+        epilog="Show the owner the diffs, then run it again with --apply; see procedures/role-generation.md in the "
+        "method (keellay info: method_dir).",
+    )
+    upgrade_parser.add_argument(
+        "roles",
+        nargs="*",
+        metavar="ROLE",
+        help="Core roles or instances (<core role>-<qualifier>) to upgrade; by default every skill the scaffold wrote.",
+    )
+    upgrade_parser.add_argument("--apply", action="store_true", help="Write the upgrade instead of only showing it.")
     for name, summary in PLANNED.items():
         commands.add_parser(name, help=f"(not implemented) {summary}")
     return parser
@@ -173,5 +230,5 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "check":
         return _check(args)
     if args.command == "roles":
-        return _roles_scaffold(args)
+        return _roles_upgrade(args) if args.roles_command == "upgrade" else _roles_scaffold(args)
     return _planned(args.command)

@@ -21,6 +21,7 @@ from keellay.roles.scaffold import FILL_MARKER, Wanted, references_of
 
 CHECK = "roles"
 BODY_LIMIT = 500  # lines; longer content belongs in references/
+UPGRADE_HINT = ", or run keellay roles upgrade"  # it restores every fixed part and copied file at once
 
 
 def check(project: Project, source: Source) -> list[Finding]:
@@ -58,9 +59,8 @@ def _check_skill(
     if not isinstance(metadata, dict) or "keellay-contract" not in metadata:
         return []
     raw = text.splitlines()
-    restore = (
-        f"restore it from contracts/{metadata.get('keellay-contract')}.md in the method (keellay info: method_dir)"
-    )
+    contract_file = f"contracts/{metadata.get('keellay-contract')}.md"
+    restore = f"restore it from {contract_file} in the method (keellay info: method_dir){UPGRADE_HINT}"
 
     role = metadata.get("keellay-contract")
     contract = contracts.get(role) if isinstance(role, str) else None
@@ -150,11 +150,33 @@ def _check_references(
         method_file = sources.get(name)
         if method_file is None:  # a reference of the project's own has no source in the method
             return "restore it"
-        return (
-            f"copy it again from {method_file.relative_to(method).as_posix()} in the method (keellay info: method_dir)"
-        )
+        source_file = method_file.relative_to(method).as_posix()
+        return f"copy it again from {source_file} in the method (keellay info: method_dir){UPGRADE_HINT}"
 
     findings = []
+    restore_section = (
+        "list each file of references/ with when to read it, as `keellay roles scaffold` writes the section"
+        + UPGRADE_HINT
+    )
+    # The contract is what the section is compared with, so a skill that lost both the section and references/ is
+    # still reported. A contract with no references needs no section; every shipped contract has some.
+    if listed_section is None and sources:
+        findings.append(
+            Finding(CHECK, "error", path, None, f"{folder}: the section References is missing; {restore_section}")
+        )
+    elif listed_section is not None:
+        for name in sorted(set(sources) - listed_names):
+            if not source.is_file(posixpath.join(folder_path, "references", name)):  # else: reported as not listed
+                findings.append(
+                    Finding(
+                        CHECK,
+                        "error",
+                        path,
+                        listed_section.line,
+                        f"{folder}: the section References does not list references/{name}, which the contract "
+                        f"needs; list it and {copy_again(name)}",
+                    )
+                )
     for name in sorted(listed_names):
         if not source.is_file(posixpath.join(folder_path, "references", name)):
             line = listed_section.line if listed_section is not None else None
@@ -165,7 +187,7 @@ def _check_references(
             )
     for file in source.files_under(posixpath.join(folder_path, "references")):
         name = file[len(folder_path) + len("/references/") :]
-        if name not in listed_names:
+        if name not in listed_names and listed_section is not None:  # a missing section is reported once, above
             findings.append(
                 Finding(CHECK, "error", file, None, f"{folder}: references/{name} is not listed under References")
             )

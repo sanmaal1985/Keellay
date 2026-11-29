@@ -49,5 +49,6 @@ docs/
   prefix = "shop"
   project = "Shop"
   ```
-- **Role files** go to the `skills` folder; agent wiring makes each agent find them there. The manifest tracks them so
-  upgrades can tell generated content from the project's edits.
+- **Role files** go to the `skills` folder; agent wiring makes each agent find them there. The manifest records which
+  files the CLI copied into each skill, so `keellay roles upgrade` replaces or removes only those and leaves the
+  project's own files alone.

@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import subprocess
 
 import pytest
@@ -219,7 +220,7 @@ def test_reference_listed_but_missing(capsys, project):
     findings = roles_findings(capsys)
     assert [finding["message"] for finding in findings] == [
         "shop-architect: references/lesson.md is listed but missing; copy it again from formats/lesson.md in the "
-        "method (keellay info: method_dir)"
+        "method (keellay info: method_dir), or run keellay roles upgrade"
     ]
 
 
@@ -234,6 +235,65 @@ def test_a_reference_of_the_projects_own_listed_but_missing(capsys, project):
     assert [finding["message"] for finding in findings] == [
         "shop-developer: references/python.md is listed but missing; restore it"
     ]
+
+
+def test_references_removed(capsys, project):
+    skill = project / SKILLS / "shop-architect"
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    (skill / "SKILL.md").write_text(text.split("\n## References\n", 1)[0] + "\n", encoding="utf-8", newline="\n")
+    shutil.rmtree(skill / "references")
+    assert "## References" not in (skill / "SKILL.md").read_text(encoding="utf-8")
+    assert not (skill / "references").exists()
+    findings = roles_findings(capsys)
+    assert [finding["file"] for finding in findings] == [f"{SKILLS}/shop-architect/SKILL.md"]
+    assert "the section References is missing" in findings[0]["message"]
+
+
+def test_references_section_alone_removed_is_reported_once(capsys, project):
+    skill = project / SKILLS / "shop-architect"
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    (skill / "SKILL.md").write_text(text.split("\n## References\n", 1)[0] + "\n", encoding="utf-8", newline="\n")
+    assert "## References" not in (skill / "SKILL.md").read_text(encoding="utf-8")
+    findings = roles_findings(capsys)
+    assert [finding["message"] for finding in findings] == [
+        "shop-architect: the section References is missing; list each file of references/ with when to read it, as "
+        "`keellay roles scaffold` writes the section, or run keellay roles upgrade"
+    ]
+
+
+def test_references_folder_alone_removed(capsys, project):
+    shutil.rmtree(project / SKILLS / "shop-architect" / "references")
+    assert not (project / SKILLS / "shop-architect" / "references").exists()
+    findings = roles_findings(capsys)
+    assert findings
+    assert all("is listed but missing" in finding["message"] for finding in findings)
+
+
+def test_references_section_without_a_file_the_contract_needs(capsys, project):
+    skill = project / SKILLS / "shop-architect"
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    edited = re.sub(r"^- \[change\.md\]\(references/change\.md\)[^\n]*\n", "", text, flags=re.MULTILINE)
+    assert edited != text
+    (skill / "SKILL.md").write_text(edited, encoding="utf-8", newline="\n")
+    (skill / "references" / "change.md").unlink()
+    findings = roles_findings(capsys)
+    assert [finding["message"] for finding in findings] == [
+        "shop-architect: the section References does not list references/change.md, which the contract needs; list "
+        "it and copy it again from formats/change.md in the method (keellay info: method_dir), or run keellay roles "
+        "upgrade"
+    ]
+
+
+def test_references_section_emptied(capsys, project):
+    skill = project / SKILLS / "shop-architect"
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    edited = text.split("\n## References\n", 1)[0] + "\n## References\n"
+    assert edited != text
+    (skill / "SKILL.md").write_text(edited, encoding="utf-8", newline="\n")
+    findings = roles_findings(capsys)
+    # every copied file is now unlisted; each is reported once, as not listed
+    assert findings
+    assert all("is not listed under References" in finding["message"] for finding in findings)
 
 
 def test_marker_in_a_code_example_is_not_a_marker(capsys, project):

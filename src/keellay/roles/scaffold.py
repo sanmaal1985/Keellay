@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from keellay.checks.markdown import without_code_blocks
-from keellay.paths import CONFIG_FILE, Project
+from keellay.paths import CONFIG_FILE, Project, skills_folder
 from keellay.roles.contracts import CORE_ROLES, DESCRIPTION_LIMIT, Contract, method_contracts
 
 MANIFEST_FILE = Path(".keellay") / "manifest.json"
@@ -57,7 +57,8 @@ def wanted_roles(names: list[str]) -> list[Wanted]:
         qualifier = name[len(core) + 1 :] if core else ""
         if core is None or not _QUALIFIER.match(qualifier):
             raise ScaffoldError(
-                f"unknown role {name!r}: expected a core role ({', '.join(CORE_ROLES)}) or <core role>-<qualifier>"
+                f"unknown role {name!r}: expected a core role ({', '.join(CORE_ROLES)}) or <core role>-<qualifier>, "
+                "without the prefix"
             )
         wanted.append(Wanted(core, qualifier))
     return wanted
@@ -88,14 +89,14 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
     if existing:
         raise ScaffoldError(
             f"skill folder already there: {', '.join(existing)}; scaffold never overwrites a skill. Name only the "
-            "roles still missing, or remove the folder to scaffold it again (upgrading a skill is not built yet)"
+            "roles still missing, or bring an existing skill to the current contract with keellay roles upgrade"
         )
     references = {item: references_of(method, contracts[item.role]) for item in wanted}
     rendered = {
         item: render_skill(contracts[item.role], item, prefix, project.roles.project, references[item])
         for item in wanted
     }
-    manifest = _read_manifest(project.root)
+    manifest = read_manifest(project.root)
     config_edit = _config_with_skills(project.root, skills) if skills_arg is not None else None
 
     for item, folder in folders.items():
@@ -127,8 +128,21 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
     return list(folders.values())
 
 
-def render_skill(contract: Contract, item: Wanted, prefix: str, project: str, references: list[Path]) -> str:
-    """The skill's `SKILL.md`: front matter, the contract's fixed sections, the fill markers and the References."""
+def render_skill(
+    contract: Contract,
+    item: Wanted,
+    prefix: str,
+    project: str,
+    references: list[Path],
+    filled: dict[str, str] | None = None,
+    own_references: list[str] | None = None,
+) -> str:
+    """The skill's `SKILL.md`: front matter, the contract's fixed sections, the fill markers and the References.
+
+    The upgrade passes what the project wrote: `filled`, the text of each project section, replaces that section's
+    marker, and `own_references`, the References items that list the project's own files, follow the generated ones.
+    """
+    filled = filled or {}
     description = contract.description(project)
     if len(description) > DESCRIPTION_LIMIT:
         raise ScaffoldError(
@@ -147,8 +161,9 @@ def render_skill(contract: Contract, item: Wanted, prefix: str, project: str, re
     for row in contract.project_sections:
         title, holds, evidence, ask = row
         marker = f"{FILL_MARKER}{title}\n- Holds: {holds}\n- Evidence: {evidence}\n- Ask the owner: {ask}\n-->"
-        parts.append(f"## {title}\n\n{marker}\n")
-    parts.append("## References\n\n" + "\n".join(_reference_lines(contract, references)) + "\n")
+        parts.append(f"## {title}\n\n{filled.get(title, marker)}\n")
+    lines = [*_reference_lines(contract, references), *(own_references or [])]
+    parts.append("## References\n\n" + "\n".join(lines) + "\n")
     return "\n".join(parts)
 
 
@@ -197,20 +212,23 @@ def _skills_path(project: Project, skills_arg: str | None) -> str:
             f"no skills path: give --skills <path>, for example --skills {SUGGESTED_SKILLS}, or set skills under "
             f"[roles] in {CONFIG_FILE.as_posix()}"
         )
-    skills = posixpath.normpath(raw.strip().replace("\\", "/"))
-    if posixpath.isabs(skills) or re.match(r"^[A-Za-z]:", skills) or skills == "." or skills.startswith("../"):
+    skills = skills_folder(raw)
+    if skills is None:
         raise ScaffoldError(f"skills path {raw.strip()!r} must be a folder inside the project, relative to its root")
     return skills
 
 
-def _read_manifest(root: Path) -> dict[str, Any]:
+def read_manifest(root: Path) -> dict[str, Any]:
     path = root / MANIFEST_FILE
     if not path.is_file():
         return {}
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} is not valid UTF-8 JSON: {error}") from error
+        raise ScaffoldError(
+            f"{MANIFEST_FILE.as_posix()} is not valid UTF-8 JSON: {error}; fix it from git, or remove it and run "
+            "keellay roles upgrade --apply to write it again (the record of copied files it held is then lost)"
+        ) from error
     except OSError as error:
         raise ScaffoldError(f"{MANIFEST_FILE.as_posix()} cannot be read: {error}") from error
     if not isinstance(manifest, dict) or not isinstance(manifest.get("skills", {}), dict):

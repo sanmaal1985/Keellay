@@ -2,19 +2,35 @@
 
     uv run --isolated --no-project --with dist/*.whl tests/check_wheel.py
 
-Checks that the installed package starts and carries the method files inside it.
+Checks that the installed package starts and carries the method files inside it, and that the role skills it
+scaffolds from those files are found up to date by its upgrade.
 """
 
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-result = subprocess.run([sys.executable, "-m", "keellay", "info"], capture_output=True, text=True, check=True)
-info = json.loads(result.stdout)
 
+def keellay(*argv: str, cwd: str | None = None) -> dict[str, object]:
+    result = subprocess.run([sys.executable, "-m", "keellay", *argv], capture_output=True, text=True, cwd=cwd)
+    output: dict[str, object] = json.loads(result.stdout)
+    return output
+
+
+info = keellay("info")
 assert info["status"] == "ok", info
 assert info["method_bundled"], f"method files are not bundled in the wheel: {info}"
-assert (Path(info["method_dir"]) / "README.md").is_file(), f"method README missing: {info}"
+assert (Path(str(info["method_dir"])) / "README.md").is_file(), f"method README missing: {info}"
+
+with tempfile.TemporaryDirectory() as folder:
+    scaffolded = keellay("roles", "scaffold", "--skills", ".agents/skills", cwd=folder)
+    assert scaffolded["status"] == "ok", scaffolded
+    upgraded = keellay("roles", "upgrade", cwd=folder)
+    assert upgraded["status"] == "ok", upgraded
+    assert upgraded["skills"] == [], upgraded
+    assert isinstance(upgraded["unchanged"], list), upgraded
+    assert len(upgraded["unchanged"]) == 4, upgraded
 
 print(f"smoke test passed: keellay {info['version']}, method at {info['method_dir']}")
