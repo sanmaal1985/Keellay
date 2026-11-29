@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -127,9 +128,11 @@ def test_method_changed_preview_then_apply(capsys, project, method):
     assert "+# Change of a project" in changed[f"{SKILLS}/shop-architect/references/change.md"]["diff"]
     assert files(project) == before
 
+    preview = out
     code, out = run(capsys, "roles", "upgrade", "--apply")
     assert code == 0
     assert out["applied"] is True
+    assert out["skills"] == preview["skills"]  # the apply reports the files and diffs the preview showed
     assert roles_findings(capsys) == []
     text = skill_text(project, "shop-architect")
     for title, body in sections.items():
@@ -269,6 +272,35 @@ def test_an_instance_is_upgraded(capsys, project):
     assert out["unchanged"] == [f"{SKILLS}/shop-developer-flutter"]
 
 
+def test_an_instance_with_a_change_keeps_its_instance(capsys, project):
+    assert main(["roles", "scaffold", "developer-flutter"]) == 0
+    capsys.readouterr()
+    skill = project / SKILLS / "shop-developer-flutter" / "SKILL.md"
+    edit(skill, "Work stays inside the phase's scope", "Work stays near the phase's scope")
+    code, out = run(capsys, "roles", "upgrade", "developer-flutter", "--apply")
+    assert code == 0
+    assert [entry["skill"] for entry in out["skills"]] == [f"{SKILLS}/shop-developer-flutter"]
+    text = skill.read_text(encoding="utf-8")
+    assert "  keellay-instance: flutter\n" in text
+    assert "Work stays inside the phase's scope" in text
+    manifest = json.loads((project / ".keellay" / "manifest.json").read_text(encoding="utf-8"))
+    entry = manifest["skills"][f"{SKILLS}/shop-developer-flutter"]
+    assert (entry["contract"], entry["instance"]) == ("developer", "flutter")
+
+
+def test_a_write_that_fails_says_some_files_may_be_written(capsys, project, monkeypatch):
+    edit(project / SKILLS / "shop-architect" / "SKILL.md", RULE, "The path follows the levels")
+
+    def disk_full(self, data):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_bytes", disk_full)
+    code, out = run(capsys, "roles", "upgrade", "architect", "--apply")
+    assert code == EXIT_CONFIG_ERROR
+    assert "disk full" in out["message"]
+    assert "some files may already be written" in out["message"]
+
+
 def test_skill_not_scaffolded(capsys, project):
     shutil.rmtree(project / SKILLS / "shop-manager")
     before = files(project)
@@ -323,6 +355,10 @@ def broken_front_matter(root):
     edit(root / SKILLS / "shop-architect" / "SKILL.md", "metadata:\n", "metadata: [\n")
 
 
+def unknown_contract(root):
+    edit(root / SKILLS / "shop-architect" / "SKILL.md", "keellay-contract: architect", "keellay-contract: tester")
+
+
 def no_skills_path(root):
     (root / ".keellay" / "config.toml").write_text('[roles]\nprefix = "shop"\nproject = "Shop"\n', encoding="utf-8")
 
@@ -342,6 +378,7 @@ def other_prefix(root):
         pytest.param([], no_skills_path, "no skills path", id="no skills path"),
         pytest.param([], other_prefix, "store-architect", id="other prefix"),
         pytest.param(["tester"], None, "tester", id="unknown role"),
+        pytest.param([], unknown_contract, "'tester' is not a contract of the method", id="unknown contract"),
     ],
 )
 def test_upgrade_refused(capsys, project, argv, breaking, named):

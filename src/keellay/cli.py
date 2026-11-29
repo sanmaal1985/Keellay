@@ -86,7 +86,10 @@ def _roles_upgrade(args: argparse.Namespace) -> int:
         _emit({"command": command, "status": "error", "message": str(problem)})
         return EXIT_CONFIG_ERROR
     except OSError as problem:  # everything was read first; a disk or permission failure is the user's to fix
-        _emit({"command": command, "status": "error", "message": f"a file could not be read or written: {problem}"})
+        message = f"a file could not be read or written: {problem}"
+        if args.apply:  # the files are written one by one, so some may be
+            message += "; some files may already be written: fix the cause and run it again, or restore them from git"
+        _emit({"command": command, "status": "error", "message": message})
         return EXIT_CONFIG_ERROR
     _emit(
         {

@@ -90,7 +90,9 @@ the skills copy may have changed, and the `roles` check then reports the skills 
    still has, and the project's own files in `references/` with their lines under References. Say what it removes: a
    section the contract no longer has, or one the project added, whose text is in the diff (move what should stay
    into a project section first, and preview again), and copies of method files the contract no longer needs. Say
-   what it reverts: any edit to the contract's fixed parts or to a copied reference. A section the contract added
+   what it reverts: any edit to the contract's fixed parts or to a copied reference, front matter keys the project
+   added, text before the first section, and lines under References that are not a list item linking a file of
+   `references/`. A section the contract added
    shows as added lines holding a fill marker. A long diff may be summarised this way, with the whole of it shown
    when the owner asks.
 3. **Apply after the owner's yes.** Run the same command with `--apply`, then the check of step 4. A section the

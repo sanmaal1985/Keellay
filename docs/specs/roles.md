@@ -241,11 +241,12 @@ date but whose manifest entry records another contract version or other referenc
 ### REQ-roles-012: Upgrade refused
 
 If no skills path is set; a name given is neither a core role nor `<core role>-<qualifier>`; a skill named has no
-folder; a skill's `SKILL.md` is not UTF-8, has no `keellay-contract` under `metadata`, or its front matter cannot be
-read; a skill's folder is not the name its contract and the prefix give (REQ-roles-001, 004); a skill has a project
-section twice, or a code example that is not closed; or `.keellay/manifest.json` cannot be read, then the CLI shall write nothing, report
-status `error` with a message that names the skill, the name, the file or the setting, and exit with code 2; for a
-skill with no folder, the message also names `keellay roles scaffold`.
+folder; a skill's `SKILL.md` is not UTF-8, has no `keellay-contract` under `metadata`, names a contract the method
+does not have, or its front matter cannot be read; a skill's folder is not the name its contract and the prefix give
+(REQ-roles-001, 004); a skill has a project section twice, or a code example that is not closed; or
+`.keellay/manifest.json` cannot be read, then the CLI shall write nothing, report status `error` with a message that
+names the skill, the name, the file or the setting, and exit with code 2; for a skill with no folder, the message also
+names `keellay roles scaffold`.
 
 #### Scenario: skill not scaffolded
 
