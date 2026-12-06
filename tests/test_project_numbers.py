@@ -264,3 +264,51 @@ def test_a_phase_that_does_not_exist_is_still_found_next_to_a_number(capsys, mon
     _, out = run_check(project, capsys, monkeypatch)
     [finding] = of(out, "phases")
     assert "phase 3" in finding["message"]
+
+
+# Names that are not numbers, prefixes that start alike, other separators and scripts
+
+
+def test_names_that_do_not_start_with_a_number_are_not_numbers(capsys, monkeypatch, project):
+    write(project, ".keellay/config.toml", "")
+    write(project, "docs/adr/notes-2026-a.md", adr("X"))
+    write(project, "docs/adr/notes-2026-b.md", adr("X"))
+    _, out = run_check(project, capsys, monkeypatch)
+    assert of(out, "numbers") == []
+    messages = [f["message"] for f in of(out, "front-matter") if "file name" in f["message"]]
+    assert len(messages) == 2 and all("must start with the number" in message for message in messages)
+
+
+def test_with_a_separator_letters_before_it_read_as_a_wrong_prefix(capsys, monkeypatch, project):
+    # `notes-2026` has the shape of a number when the separator is `-`, as `notes2026` has without one.
+    write(project, "docs/adr/notes-2026-a.md", adr("X"))
+    _, out = run_check(project, capsys, monkeypatch)
+    assert any("ADR-2026" in f["message"] for f in of(out, "front-matter"))
+
+
+def test_a_change_named_after_an_underscore_in_a_lesson(capsys, monkeypatch, project):
+    write(project, ".keellay/config.toml", "")
+    write(project, "docs/changes/archive/C0007-x/plan.md", change("C0007-x", "closed", "1. Something else."))
+    write(project, "docs/lessons/L0003-x.md", lesson("L0003", ["2026-03-02, C0001: a.", "2026-04-15, see_C0007: b."]))
+    _, out = run_check(project, capsys, monkeypatch)
+    [finding] = of(out, "lessons")
+    assert "C0007" in finding["message"]
+
+
+@pytest.mark.parametrize(
+    "config, path, number, valid",
+    [
+        ('[numbers]\nidea = "ID"\nadr = "I"\n', "docs/adr/I0007-x.md", "I0007", True),
+        ('[numbers]\nidea = "ID"\nadr = "I"\n', "docs/product/ideas/I0007-x.md", "I0007", False),
+        ('[numbers]\nseparator = "."\n', "docs/adr/A.0007-x.md", "A.0007", True),
+        ('[numbers]\nseparator = "."\n', "docs/adr/A0007-x.md", "A0007", False),
+        ('[numbers]\nadr = "決定"\nseparator = "#"\n', "docs/adr/決定#0007-x.md", "決定#0007", True),
+    ],
+)
+def test_prefixes_and_separators_of_any_form(capsys, monkeypatch, project, config, path, number, valid):
+    write(project, ".keellay/config.toml", config)
+    text = adr(number) if path.startswith("docs/adr") else idea(number)
+    write(project, path, text)
+    _, out = run_check(project, capsys, monkeypatch)
+    findings = of(out, "front-matter")
+    assert (findings == []) is valid, findings

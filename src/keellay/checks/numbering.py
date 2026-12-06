@@ -14,9 +14,10 @@ from keellay.paths import Project
 # one number has one spelling.
 DIGITS = r"(?:\d{4}|[1-9]\d{4,})"
 TOPIC = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-# Whatever stands before the first run of four digits is taken as a number's head, so that a bare or wrongly prefixed
-# name is reported with the form it should have, instead of as a name without a number.
-HEAD = r"\D*?\d{4,}"
+# Letters in any script, as a prefix is: not digits, not `_`.
+_LETTERS = r"[^\W\d_]*"
+# Letters and digits are told apart in any script, so `提案0004` is a number as `C0007` is.
+_NOT_AFTER_LETTER_OR_DIGIT = r"(?<![^\W_])"
 
 
 @dataclass(frozen=True)
@@ -39,28 +40,38 @@ class Numbering:
         """A change ID: its number and topic, as its folder is named (`C0007-session-expiry`)."""
         return isinstance(value, str) and re.fullmatch(rf"{self.pattern('change')}-{TOPIC}", value) is not None
 
+    def head(self, name: str) -> str | None:
+        """The number at the start of a file or folder name, with whatever letters it was written (`I0004` and
+        `0004` in `I0004-topic` and `0004-topic`; `IDEA-0004` with the separator `-`), so that a bare or wrongly
+        prefixed name is reported with the form it should have instead of as a name without a number. None when the
+        name does not start so."""
+        separator = f"(?:{re.escape(self.separator)})?" if self.separator else ""
+        match = re.match(rf"^({_LETTERS}{separator}\d{{4,}})(?:-|$)", name)
+        return match.group(1) if match else None
+
     def example(self, kind: str, value: object = None) -> str:
         """The form a number should have, from what was written: with prefix `A`, `0012` and `C0004` give `A0012`
         and `A0004`, `00012` gives `A0012`; with nothing to go by, `A0007`."""
-        digits = re.match(r"^\D*?(\d+)", value) if isinstance(value, str) else None
-        number = int(digits.group(1)) if digits else 7
+        written = (self.head(value) or value) if isinstance(value, str) else ""
+        digits = re.search(r"\d+$", written)
+        number = int(digits.group(0)) if digits else 7
         return f"{self.prefixes[kind]}{self.separator}{number:04d}"
 
     def change_number_in(self, text: str) -> int | None:
         """The number of the first change named in the text (`C0007` in `2026-04-15, C0007: ...`)."""
         match = re.search(
-            rf"(?<!\w){re.escape(self.prefixes['change'])}{re.escape(self.separator)}(\d{{4,}})(?!\d)", text
+            rf"{_NOT_AFTER_LETTER_OR_DIGIT}{re.escape(self.prefixes['change'])}{re.escape(self.separator)}"
+            rf"(\d{{4,}})(?!\d)",
+            text,
         )
         return int(match.group(1)) if match else None
+
+    def any_number(self) -> re.Pattern[str]:
+        """A number of any kind standing on its own in a text."""
+        kinds = "|".join(self.pattern(kind) for kind in self.prefixes)
+        return re.compile(rf"{_NOT_AFTER_LETTER_OR_DIGIT}(?:{kinds})(?!\d)")
 
     def change_number(self, change_id: str) -> int | None:
         """The number of a change ID in the project's form (`C0007-topic` -> 7)."""
         match = re.match(rf"^{re.escape(self.prefixes['change'])}{re.escape(self.separator)}(\d{{4,}})-", change_id)
         return int(match.group(1)) if match else None
-
-
-def head(name: str) -> str | None:
-    """The number at the start of a file or folder name, in whatever form it was written (`IDEA-0004` in
-    `IDEA-0004-topic`), or None when the name has no run of four digits."""
-    match = re.match(rf"^({HEAD})(?:-|$)", name)
-    return match.group(1) if match else None

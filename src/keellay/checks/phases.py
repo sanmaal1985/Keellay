@@ -37,7 +37,7 @@ class Phase:
 def check(artifacts: list[Artifact], source: Source, numbering: Numbering) -> list[Finding]:
     # The project's numbers are taken out like dates: with a separator (`CH-0007`) or a prefix in another script
     # (`提案0004`), their digits would otherwise stand alone.
-    numbers = re.compile(rf"(?<!\w)(?:{'|'.join(numbering.pattern(kind) for kind in numbering.prefixes)})(?!\d)")
+    numbers = numbering.any_number()
     findings = []
     for plan in artifacts:
         if plan.kind != "change" or plan.archived or plan.meta is None:
