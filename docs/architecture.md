@@ -83,13 +83,14 @@ docs/
   adr/               decisions, append-only, with an index of what is in force
   lessons/           lessons from retros, with an index of the active ones
 .keellay/
-  config.toml        method version, strictness level, section paths, agents
+  config.toml        method version, strictness level, section paths, number prefixes, agents
   manifest.json      generated files with their contract version and content hash
 ```
 
 Every section has an index. Any section can live elsewhere: `config.toml` maps it to the project's own path, and
-every tool finds sections through one resolver, `keellay paths`, instead of hardcoding them. Role skills go where
-each agent expects them.
+every tool finds sections through one resolver, `keellay paths`, instead of hardcoding them. Numbered artifacts carry
+the prefix of their kind, which the project sets too, with the separator before the digits (`C0007` by default,
+`CH-0007` with the prefix `CH` and the separator `-`). Role skills go where each agent expects them.
 
 Every project has four core roles — `product-owner`, `architect`, `developer`, `manager` — generated from fixed
 contracts. More roles appear only as instances of a core contract (say `developer-flutter` in a multi-stack repository)

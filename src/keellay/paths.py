@@ -48,6 +48,24 @@ class Roles:
     project: str  # the project's name as a skill's description opens with it
 
 
+# Numbered kind -> its default prefix. The prefixes are the project's setting, not the method's; these are what a
+# project gets when its config does not set them.
+DEFAULT_PREFIXES = {"change": "C", "idea": "I", "adr": "A", "lesson": "L"}
+# The separator is empty by default (`C0007`). Letters and digits would run into the prefix and the number; these
+# characters, whitespace, control characters and the sequences `..` and `@{` cannot stand in a file name on Windows
+# or in a git branch name.
+SEPARATOR_REFUSED = set('/\\:*?"<>|~^[')
+SEPARATOR_REFUSED_SEQUENCES = ("..", "@{")
+
+
+@dataclass(frozen=True)
+class Numbers:
+    """The `[numbers]` settings: the prefix of each numbered kind and the separator before its digits."""
+
+    prefixes: dict[str, str]
+    separator: str
+
+
 @dataclass(frozen=True)
 class Project:
     root: Path
@@ -55,6 +73,7 @@ class Project:
     sections: dict[str, Section]
     config: dict[str, Any]
     roles: Roles
+    numbers: Numbers
 
 
 def find_root(cwd: Path | None = None) -> Path:
@@ -102,7 +121,55 @@ def load_project(root: Path | None = None, config_text: str | None = None, confi
             sections[name] = Section(posixpath.normpath(value.strip().replace("\\", "/")))
         else:
             raise ConfigError(f"{CONFIG_FILE.as_posix()}: section {name!r} must be a path or false, not {value!r}")
-    return Project(root=root, level=level, sections=sections, config=config, roles=_roles(root, config))
+    return Project(
+        root=root, level=level, sections=sections, config=config, roles=_roles(root, config), numbers=_numbers(config)
+    )
+
+
+def _separator_allowed(value: object) -> bool:
+    if not isinstance(value, str) or any(sequence in value for sequence in SEPARATOR_REFUSED_SEQUENCES):
+        return False
+    return not any(
+        char.isalnum() or char.isspace() or not char.isprintable() or char in SEPARATOR_REFUSED for char in value
+    )
+
+
+def _numbers(config: dict[str, Any]) -> Numbers:
+    settings = config.get("numbers", {})
+    if not isinstance(settings, dict):
+        raise ConfigError(f"{CONFIG_FILE.as_posix()}: [numbers] must be a table")
+    prefixes = dict(DEFAULT_PREFIXES)
+    separator = ""
+    for key, value in settings.items():
+        if key == "separator":
+            if not _separator_allowed(value):
+                raise ConfigError(
+                    f"{CONFIG_FILE.as_posix()}: separator {value!r} under [numbers] must be a string without letters, "
+                    "digits, whitespace, control characters, '..', '@{' or any of "
+                    f"{' '.join(sorted(SEPARATOR_REFUSED))}"
+                )
+            separator = value
+        elif key not in DEFAULT_PREFIXES:
+            raise ConfigError(
+                f"{CONFIG_FILE.as_posix()}: unknown key {key!r} under [numbers]; "
+                f"expected one of {', '.join([*DEFAULT_PREFIXES, 'separator'])}"
+            )
+        elif not isinstance(value, str) or not value.isalpha():
+            raise ConfigError(
+                f"{CONFIG_FILE.as_posix()}: prefix {value!r} of {key!r} under [numbers] must be one or more letters"
+            )
+        else:
+            prefixes[key] = value
+    kinds_by_prefix: dict[str, list[str]] = {}
+    for kind, prefix in prefixes.items():
+        kinds_by_prefix.setdefault(prefix, []).append(kind)
+    for prefix, kinds in kinds_by_prefix.items():
+        if len(kinds) > 1:
+            raise ConfigError(
+                f"{CONFIG_FILE.as_posix()}: {' and '.join(kinds)} share the prefix {prefix!r} under [numbers]; "
+                "each numbered kind needs its own"
+            )
+    return Numbers(prefixes=prefixes, separator=separator)
 
 
 ROLE_SETTINGS = ("skills", "prefix", "project")

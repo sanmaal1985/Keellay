@@ -85,19 +85,21 @@ def run_checks(project: Project, source: Source, work: Work | None = None) -> li
         requirements,
         roles,
     )
+    from keellay.checks.numbering import Numbering
 
     work = work or Work()
     settings = check_settings(project)
     found = artifacts.find(project, source)
     findings: list[Finding] = []
-    findings += front_matter.check(found)
-    findings += numbers.check(found, source)
+    numbering = Numbering.of(project)
+    findings += front_matter.check(found, numbering)
+    findings += numbers.check(found, source, numbering)
     findings += indexes.check(project, source, found)
     findings += links.check(project, source, settings)
-    findings += phases.check(found, source)
+    findings += phases.check(found, source, numbering)
     findings += ideas.check(project, found, source)
-    findings += lessons.check(found, source)
-    findings += adr.check(found)
+    findings += lessons.check(found, source, numbering)
+    findings += adr.check(found, numbering)
     findings += prd.check(project, found, source)
     findings += constitution.check(project, source)
     findings += deltas.check(project, found, source)

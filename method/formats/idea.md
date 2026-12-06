@@ -6,8 +6,9 @@ the reason, so the same idea is not argued again from scratch.
 
 ## File
 
-`docs/product/ideas/<number>-<topic>.md`, where the number is `I` and at least four digits (`I0004`), sequential
-and never reused (see Numbers in the formats' README).
+`docs/product/ideas/<number>-<topic>.md`, where the number is the idea prefix (`I` by default), the separator
+(empty by default) and at least four digits (`I0004`), sequential and never reused (see Numbers in the formats'
+README).
 
 ```markdown
 ---

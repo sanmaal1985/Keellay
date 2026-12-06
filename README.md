@@ -35,8 +35,8 @@ What works today:
 - **`keellay check`** — checks the artifacts' front matter, numbers, indexes and links (also into a listed
   neighbouring repository), the rules inside them, the branch and fix commits, and the role skills, for git
   hooks and CI; it prints its findings as JSON.
-- **`keellay paths`** and **`keellay info`** — where a project's artifacts live, and the version and where the method
-  files are.
+- **`keellay paths`** and **`keellay info`** — where a project's artifacts live and how it numbers them, and the
+  version and where the method files are.
 
 Not yet: `keellay init` for empty and existing projects, skill evals, wiring for Claude Code and agents that read
 `AGENTS.md`, and a release on PyPI.

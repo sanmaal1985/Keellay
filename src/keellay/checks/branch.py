@@ -10,6 +10,7 @@ import re
 
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact, section_path
+from keellay.checks.numbering import TOPIC, Numbering
 from keellay.paths import Project
 
 CHECK = "branch"
@@ -19,8 +20,7 @@ DEFAULT_BRANCHES = ("main", "master")
 # commit at level strict, with no way to say what its pattern is.
 SEVERITY = {"light": "advice", "standard": "warning", "strict": "warning"}
 _BRANCH = re.compile(rf"^({'|'.join(TYPES)})/(.+)$")
-_CHANGE_ID = re.compile(r"^C\d{4,}-[a-z0-9]+(?:-[a-z0-9]+)*$")
-_TOPIC = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_TOPIC = re.compile(rf"^{TOPIC}$")
 
 
 def branch_type(branch: str | None) -> str | None:
@@ -35,7 +35,8 @@ def check(project: Project, artifacts: list[Artifact], branch: str | None) -> li
     severity = SEVERITY[project.level]
     match = _BRANCH.match(branch)
     rest = match.group(2) if match else ""
-    if not (_CHANGE_ID.match(rest) or _TOPIC.match(rest)):
+    is_change = Numbering.of(project).is_change_id(rest)
+    if not (is_change or _TOPIC.match(rest)):
         return [
             Finding(
                 CHECK,
@@ -48,7 +49,7 @@ def check(project: Project, artifacts: list[Artifact], branch: str | None) -> li
         ]
     plans = {artifact.name_id for artifact in artifacts if artifact.kind == "change"}
     changes = section_path(project, "changes")
-    if _CHANGE_ID.match(rest) and plans and changes and rest not in plans:
+    if is_change and plans and changes and rest not in plans:
         return [
             Finding(
                 CHECK,

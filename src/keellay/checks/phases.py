@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact
 from keellay.checks.markdown import without_code_blocks
+from keellay.checks.numbering import Numbering
 from keellay.checks.source import Source
 
 CHECK = "phases"
@@ -33,16 +34,19 @@ class Phase:
     fields: dict[str, tuple[str, int]] = field(default_factory=dict)  # field name -> (value, line)
 
 
-def check(artifacts: list[Artifact], source: Source) -> list[Finding]:
+def check(artifacts: list[Artifact], source: Source, numbering: Numbering) -> list[Finding]:
+    # The project's numbers are taken out like dates: with a separator (`CH-0007`) or a prefix in another script
+    # (`提案0004`), their digits would otherwise stand alone.
+    numbers = numbering.any_number()
     findings = []
     for plan in artifacts:
         if plan.kind != "change" or plan.archived or plan.meta is None:
             continue
-        findings += _check_plan(plan, source.read(plan.file))
+        findings += _check_plan(plan, source.read(plan.file), numbers)
     return findings
 
 
-def _check_plan(plan: Artifact, text: str) -> list[Finding]:
+def _check_plan(plan: Artifact, text: str, artifact_numbers: re.Pattern[str]) -> list[Finding]:
     found = _phases(text)
     if found is None or not found[1]:
         status = (plan.meta or {}).get("status")
@@ -86,7 +90,7 @@ def _check_plan(plan: Artifact, text: str) -> list[Finding]:
                 )
         if "Depends on" in phase.fields:
             value, line = phase.fields["Depends on"]
-            for number in _PHASE_NUMBER.findall(_DATE.sub(" ", value)):
+            for number in _PHASE_NUMBER.findall(artifact_numbers.sub(" ", _DATE.sub(" ", value))):
                 if number.lstrip("0") not in {n.lstrip("0") for n in numbers}:
                     findings.append(
                         _finding(plan, line, f"{phase.name} depends on phase {number}, which the plan does not have")

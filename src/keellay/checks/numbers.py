@@ -7,6 +7,7 @@ from collections import defaultdict
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact
 from keellay.checks.markdown import without_code_blocks
+from keellay.checks.numbering import Numbering
 from keellay.checks.source import Source
 
 CHECK = "numbers"
@@ -14,18 +15,11 @@ NUMBERED_KINDS = ("change", "idea", "adr", "lesson")
 REQUIREMENT = re.compile(r"^#{2,6}\s+(REQ-[A-Za-z0-9-]+?)(?::|\s|$)")
 
 
-def check(artifacts: list[Artifact], source: Source) -> list[Finding]:
-    return _shared_numbers(artifacts) + _requirement_ids(artifacts, source)
+def check(artifacts: list[Artifact], source: Source, numbering: Numbering) -> list[Finding]:
+    return _shared_numbers(artifacts, numbering) + _requirement_ids(artifacts, source)
 
 
-def _number(artifact: Artifact) -> str | None:
-    if artifact.name_id is None:
-        return None
-    # The whole number with its letter (`C0007`); a misnamed file is reported by `front-matter`.
-    return _number_of(artifact.name_id)
-
-
-def _owners(artifacts: list[Artifact]) -> dict[tuple[str, str], set[str]]:
+def _owners(artifacts: list[Artifact], numbering: Numbering) -> dict[tuple[str, str], set[str]]:
     """(kind, number) -> the files, or for a change the folders, that use it.
 
     A change is its folder: the one with a plan, and also one that only holds deltas, as in a repository whose plans
@@ -34,24 +28,19 @@ def _owners(artifacts: list[Artifact]) -> dict[tuple[str, str], set[str]]:
     owners: dict[tuple[str, str], set[str]] = defaultdict(set)
     for artifact in artifacts:
         if artifact.kind in ("change", "delta") and artifact.folder is not None:
-            number = _number_of(artifact.folder.rsplit("/", 1)[-1])
+            number = numbering.head(artifact.folder.rsplit("/", 1)[-1])
             if number is not None:
                 owners[("change", number)].add(artifact.folder)
-        elif artifact.kind in NUMBERED_KINDS:
-            number = _number(artifact)
-            if number is not None:
-                owners[(artifact.kind, number)].add(artifact.file)
+        elif artifact.kind in NUMBERED_KINDS and artifact.name_id is not None:
+            # The whole number with its prefix (`C0007`), as the file name gives it; a misnamed file is reported by
+            # `front-matter`.
+            owners[(artifact.kind, artifact.name_id)].add(artifact.file)
     return owners
 
 
-def _number_of(name: str) -> str | None:
-    match = re.match(r"^([A-Za-z]*\d{4,})(?:-|$)", name)
-    return match.group(1) if match else None
-
-
-def _shared_numbers(artifacts: list[Artifact]) -> list[Finding]:
+def _shared_numbers(artifacts: list[Artifact], numbering: Numbering) -> list[Finding]:
     findings = []
-    for (kind, number), group in sorted(_owners(artifacts).items()):
+    for (kind, number), group in sorted(_owners(artifacts, numbering).items()):
         if len(group) < 2:
             continue
         files = sorted(group)

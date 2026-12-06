@@ -12,16 +12,11 @@ from typing import Any
 import yaml
 
 from keellay.checks.markdown import prefix_of
+from keellay.checks.numbering import TOPIC, Numbering
 from keellay.checks.source import Source
 from keellay.paths import Project
 
 INDEX = "README.md"
-# The letter of each numbered kind: a number is the letter and at least four digits, zero-padded to four (`C0007`,
-# `I0004`, `A0012`, `L0003`), so numbering goes on after 9999 (`I10000`).
-LETTERS = {"change": "C", "idea": "I", "adr": "A", "lesson": "L"}
-# Any letters before the digits are taken here, so that a bare or wrongly lettered name is reported with the form it
-# should have, instead of as a name without a number.
-_NUMBERED = re.compile(r"^([A-Za-z]*\d{4,})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 
 # Front matter as `BaseLoader` reads it: a field's value is a string, or a list or mapping of strings (`supersedes:
 # [A0004, A0007]`), so its type is only known where a field is read.
@@ -48,6 +43,7 @@ class Artifact:
 
 def find(project: Project, source: Source) -> list[Artifact]:
     found: list[Artifact] = []
+    numbering = Numbering.of(project)
     constitution = section_path(project, "constitution")
     if constitution and source.is_file(constitution):
         found.append(Artifact("constitution", constitution, None))
@@ -56,13 +52,13 @@ def find(project: Project, source: Source) -> list[Artifact]:
         prd = prefix_of(product) + "prd.md"
         if source.is_file(prd):
             found.append(Artifact("prd", prd, None))
-        found += _numbered(source, prefix_of(product) + "ideas", "idea")
+        found += _numbered(source, prefix_of(product) + "ideas", "idea", numbering)
     adr = section_path(project, "adr")
     if adr:
-        found += _numbered(source, adr, "adr")
+        found += _numbered(source, adr, "adr", numbering)
     lessons = section_path(project, "lessons")
     if lessons:
-        found += _numbered(source, lessons, "lesson")
+        found += _numbered(source, lessons, "lesson", numbering)
     specs = section_path(project, "specs")
     if specs:
         found += [Artifact("spec", name, posixpath.basename(name)[:-3]) for name in _files_in(source, specs)]
@@ -93,11 +89,16 @@ def _files_in(source: Source, folder: str) -> list[str]:
     ]
 
 
-def _numbered(source: Source, folder: str, kind: str) -> list[Artifact]:
+def _numbered(source: Source, folder: str, kind: str, numbering: Numbering) -> list[Artifact]:
+    """Files named `<number>-<topic>.md`; the number is read as it was written, so `front-matter` can name the form it
+    should have."""
     artifacts = []
     for name in _files_in(source, folder):
-        match = _NUMBERED.match(posixpath.basename(name))
-        artifacts.append(Artifact(kind, name, match.group(1) if match else None))
+        stem = posixpath.basename(name)[:-3]
+        number = numbering.head(stem)
+        if number is not None and not re.fullmatch(rf"-{TOPIC}", stem[len(number) :]):
+            number = None
+        artifacts.append(Artifact(kind, name, number))
     return artifacts
 
 
