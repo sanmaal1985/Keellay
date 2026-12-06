@@ -108,8 +108,8 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         exits={
             EXIT_OK: "no finding of severity error; warnings and advice may be listed",
             EXIT_FINDINGS: "at least one finding of severity error",
-            EXIT_CONFIG_ERROR: f"the config is invalid, --staged outside a git repository, or git failed; or "
-            f"{WRONG_ARGUMENT}",
+            EXIT_CONFIG_ERROR: f"the config is invalid; --staged or --base outside a git repository; --base names "
+            f"no commit; or git failed; or {WRONG_ARGUMENT}",
         },
     ),
     ("roles",): CommandHelp(
@@ -137,8 +137,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         },
         exits={
             EXIT_OK: "done",
-            EXIT_CONFIG_ERROR: f"the config is invalid, a role is unknown, a skill folder is already there, or a "
-            f"file could not be written; or {WRONG_ARGUMENT}",
+            EXIT_CONFIG_ERROR: f"the config is invalid; no skills path is set and --skills is not given; the skills "
+            f"path or the prefix is not valid; a role is unknown; a skill folder is already there; a skill's name or "
+            f"description would be too long; or a file could not be written; or {WRONG_ARGUMENT}",
         },
     ),
     ("roles", "upgrade"): CommandHelp(
@@ -161,8 +162,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         },
         exits={
             EXIT_OK: "done",
-            EXIT_CONFIG_ERROR: f"the config or the manifest is invalid, a role is unknown, or a file could not be "
-            f"read or written; or {WRONG_ARGUMENT}",
+            EXIT_CONFIG_ERROR: f"the config or the manifest is invalid; no skills path is set; a role is unknown or "
+            f"names a skill with no folder; a skill's SKILL.md is missing or cannot be read as one the scaffold wrote; "
+            f"or a file could not be read or written; or {WRONG_ARGUMENT}",
         },
     ),
     **{

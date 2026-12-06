@@ -30,7 +30,9 @@ When invoked with `--help` after a command or a subcommand, the CLI shall print 
 the JSON object it prints with their meaning, and the exit codes it can return. A command with subcommands describes
 what they share and names them.
 
-Verified by: `tests/test_cli.py::test_every_command_describes_itself`
+Verified by: `tests/test_cli.py::test_every_command_describes_itself`,
+`tests/test_cli.py::test_help_problems_names_a_command_with_no_description`,
+`tests/test_cli.py::test_help_problems_names_a_field_and_an_exit_code_the_help_leaves_out`
 
 #### Scenario: every command
 

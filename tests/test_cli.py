@@ -113,12 +113,22 @@ def help_problems(words, parser, text, runs):
 
 
 BAD_CONFIG = 'level = "extreme"\n'
+# A project that keeps none of its sections here, so `check` finds nothing and exits with 0.
+NO_SECTIONS = "[sections]\n" + "".join(
+    f"{name} = false\n" for name in ("constitution", "product", "specs", "changes", "adr", "lessons")
+)
 # The runs of each command that runs: the state of a fresh project, then the arguments. Together they give every
-# top-level key the command prints, on its success and on its error.
+# top-level key the command prints and every exit code it returns but 2 for a wrong argument, on its success and on
+# its error.
 RUNS: dict[tuple[str, ...], list[tuple[str, list[str]]]] = {
     ("info",): [("empty", ["info"])],
     ("paths",): [("empty", ["paths"]), ("bad config", ["paths"])],
-    ("check",): [("empty", ["check"]), ("bad config", ["check"]), ("empty", ["check", "--staged"])],
+    ("check",): [
+        ("no sections", ["check"]),
+        ("empty", ["check"]),
+        ("bad config", ["check"]),
+        ("empty", ["check", "--staged"]),
+    ],
     ("roles", "scaffold"): [
         ("empty", ["roles", "scaffold", "--skills", "skills"]),
         ("bad config", ["roles", "scaffold"]),
@@ -145,9 +155,10 @@ def run_in(tmp_path, monkeypatch, capsys):
         root = tmp_path / f"project{count}"
         root.mkdir()
         monkeypatch.chdir(root)
-        if state == "bad config":
+        if state in ("bad config", "no sections"):
             (root / ".keellay").mkdir()
-            (root / ".keellay" / "config.toml").write_text(BAD_CONFIG, encoding="utf-8")
+            config = BAD_CONFIG if state == "bad config" else NO_SECTIONS
+            (root / ".keellay" / "config.toml").write_text(config, encoding="utf-8")
         if state == "scaffolded":
             assert main(["roles", "scaffold", "--skills", "skills"]) == 0
             capsys.readouterr()
@@ -171,6 +182,7 @@ def test_every_command_describes_itself(capsys, run_in):
 def test_every_run_gives_the_status_its_state_expects(run_in):
     # The runs above are worth something only if each reaches the output it stands for: an error, findings, an upgrade.
     assert run_in("bad config", ["paths"])[1]["status"] == "error"
+    assert run_in("no sections", ["check"]) == (0, {"command": "check", "status": "ok", "findings": []})
     assert run_in("empty", ["check"])[0] == 1
     assert run_in("empty", ["roles", "upgrade"])[1].keys() >= {"message"}
     assert run_in("scaffolded", ["roles", "upgrade"])[1]["unchanged"]

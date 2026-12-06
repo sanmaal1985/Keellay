@@ -54,8 +54,9 @@ Plain Markdown that any agent can read:
 - **The method travels inside the package.** The CLI reads the copy it was released with, so a project always knows
   which version of the method it runs on.
 - **One JSON object per command.** Every command prints its result as one line of JSON, so agents and scripts parse it
-  instead of guessing. The commands and their output are the contract; the implementation behind them can be replaced
-  later (for example by a native binary) without changing projects.
+  instead of guessing, and each command says in its `--help` what it does, its JSON fields and its exit codes. The
+  commands and their output are the contract; the implementation behind them can be replaced later (for example by a
+  native binary) without changing projects.
 
 ### Agent wiring — [src/keellay/agents/](../src/keellay/agents/)
 
@@ -180,7 +181,7 @@ mechanism holds where a reminder depends on the next session reading it.
 | Method: formats for change, spec, delta, bugfix, ADR, lesson, PRD, idea, constitution | draft |
 | Method: role contracts | draft; checked by Keellay's tests |
 | Method: procedures | role generation: draft; brownfield analysis, delta merge, closing a change: planned |
-| CLI: `--version`, `info`, JSON output | built — [specs/cli.md](specs/cli.md) |
+| CLI: `--version`, `info`, JSON output, the help of every command | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` | in the interface, reports `not_implemented` |
 | CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
