@@ -12,7 +12,7 @@ docs/
   adr/               append-only ADRs, index of what is in force
   lessons/           one file per lesson, active-lessons index
 .keellay/
-  config.toml        method version, level, section paths, check settings, role settings, adapters
+  config.toml        method version, level, section paths, check settings, role settings, number settings, adapters
   manifest.json      generated files with contract version and content hash
 ```
 
@@ -49,6 +49,20 @@ docs/
   prefix = "shop"
   project = "Shop"
   ```
+- **Number settings** under `[numbers]`: the prefix of each numbered kind, `change`, `idea`, `adr` and `lesson`, one
+  or more letters in any script, by default `C`, `I`, `A` and `L`, no two kinds alike; and `separator`, what stands
+  between a prefix and its digits, empty by default, with no letters, digits, whitespace, `..` or a character a file
+  name or a git branch name cannot hold. A kind left out keeps its default. A project that changes a setting renames
+  its existing artifacts itself; `keellay check` reports every name and number not in the new form:
+
+  ```toml
+  [numbers]
+  idea = "IDEA"
+  adr = "ADR"
+  separator = "-"
+  ```
+
+  gives `IDEA-0004` and `ADR-0012`, while changes and lessons stay `C0007` and `L0003`.
 - **Role files** go to the `skills` folder; agent wiring makes each agent find them there. The manifest records which
   files the CLI copied into each skill, so `keellay roles upgrade` replaces or removes only those and leaves the
   project's own files alone.
