@@ -11,28 +11,23 @@ import re
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact, FrontMatter
 from keellay.checks.markdown import section
+from keellay.checks.numbering import Numbering
 from keellay.checks.source import Source
 
 CHECK = "lessons"
-_CHANGE_NUMBER = re.compile(r"(?<![A-Za-z0-9])C(\d{4,})(?![0-9])")
 
 
-def check(artifacts: list[Artifact], source: Source) -> list[Finding]:
+def check(artifacts: list[Artifact], source: Source, numbering: Numbering) -> list[Finding]:
     plans: dict[int, Artifact] = {}
     for plan in artifacts:
-        number = _number(plan.name_id) if plan.kind == "change" and plan.name_id else None
+        number = numbering.change_number(plan.name_id) if plan.kind == "change" and plan.name_id else None
         if number is not None:
             plans[number] = plan
     findings = []
     for lesson in artifacts:
         if lesson.kind == "lesson" and lesson.meta is not None:
-            findings += _check_lesson(lesson, source, plans)
+            findings += _check_lesson(lesson, source, plans, numbering)
     return findings
-
-
-def _number(change_id: str) -> int | None:
-    match = re.match(r"^C(\d{4,})-", change_id)
-    return int(match.group(1)) if match else None
 
 
 def _value(meta: FrontMatter, name: str) -> str:
@@ -40,7 +35,7 @@ def _value(meta: FrontMatter, name: str) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
-def _check_lesson(lesson: Artifact, source: Source, plans: dict[int, Artifact]) -> list[Finding]:
+def _check_lesson(lesson: Artifact, source: Source, plans: dict[int, Artifact], numbering: Numbering) -> list[Finding]:
     meta, lines = lesson.meta or {}, lesson.meta_lines
 
     def finding(line: int | None, message: str) -> Finding:
@@ -64,8 +59,8 @@ def _check_lesson(lesson: Artifact, source: Source, plans: dict[int, Artifact]) 
         )
     if status == "active" and count.isdigit() and int(count) >= 2 and items:
         line, last = items[-1]
-        change = _CHANGE_NUMBER.search(last)
-        plan = plans.get(int(change.group(1))) if change else None
+        change = numbering.change_number_in(last)
+        plan = plans.get(change) if change is not None else None
         if plan is not None and _value(plan.meta or {}, "status") == "closed":
             lesson_id = _value(meta, "id") or lesson.name_id or ""
             decisions = section(source.read(plan.file), "Decisions")

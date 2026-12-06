@@ -13,8 +13,8 @@ import re
 
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact, FrontMatter, section_path
-from keellay.checks.front_matter import CHANGE_ID
 from keellay.checks.markdown import section, without_code_blocks
+from keellay.checks.numbering import Numbering
 from keellay.checks.source import Source
 from keellay.paths import Project
 
@@ -26,10 +26,11 @@ def check(project: Project, artifacts: list[Artifact], source: Source) -> list[F
     # Plans in another repository are checked there; here an idea's change could not be told from a missing one.
     changes = known_changes(artifacts) if section_path(project, "changes") is not None else None
     areas = _areas(artifacts, source)
+    numbering = Numbering.of(project)
     findings = []
     for idea in artifacts:
         if idea.kind == "idea" and idea.meta is not None:
-            findings += _check_idea(idea, source.read(idea.file), changes, areas)
+            findings += _check_idea(idea, source.read(idea.file), changes, areas, numbering)
     return findings
 
 
@@ -58,7 +59,11 @@ def _value(meta: FrontMatter, name: str) -> str:
 
 
 def _check_idea(
-    idea: Artifact, text: str, changes: dict[str, Artifact | None] | None, areas: set[str] | None
+    idea: Artifact,
+    text: str,
+    changes: dict[str, Artifact | None] | None,
+    areas: set[str] | None,
+    numbering: Numbering,
 ) -> list[Finding]:
     meta, lines = idea.meta or {}, idea.meta_lines
 
@@ -91,7 +96,7 @@ def _check_idea(
                 )
             )
     change = _value(meta, "change")
-    if change and CHANGE_ID.fullmatch(change) and changes is not None:
+    if change and numbering.is_change_id(change) and changes is not None:
         if change not in changes:
             findings.append(finding("change", f"`change` names `{change}`, which is not a change, open or archived"))
         elif status == "done" and (plan := changes[change]) is not None:

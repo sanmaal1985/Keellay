@@ -7,6 +7,7 @@ from collections import defaultdict
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact
 from keellay.checks.markdown import without_code_blocks
+from keellay.checks.numbering import head
 from keellay.checks.source import Source
 
 CHECK = "numbers"
@@ -21,7 +22,7 @@ def check(artifacts: list[Artifact], source: Source) -> list[Finding]:
 def _number(artifact: Artifact) -> str | None:
     if artifact.name_id is None:
         return None
-    # The whole number with its letter (`C0007`); a misnamed file is reported by `front-matter`.
+    # The whole number with its prefix (`C0007`); a misnamed file is reported by `front-matter`.
     return _number_of(artifact.name_id)
 
 
@@ -45,8 +46,7 @@ def _owners(artifacts: list[Artifact]) -> dict[tuple[str, str], set[str]]:
 
 
 def _number_of(name: str) -> str | None:
-    match = re.match(r"^([A-Za-z]*\d{4,})(?:-|$)", name)
-    return match.group(1) if match else None
+    return head(name)
 
 
 def _shared_numbers(artifacts: list[Artifact]) -> list[Finding]:
