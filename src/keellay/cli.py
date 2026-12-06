@@ -57,6 +57,7 @@ def _paths() -> int:
             "level": project.level,
             "sections": sections,
             "roles": {"skills": project.roles.skills, "prefix": project.roles.prefix, "project": project.roles.project},
+            "numbers": {"prefixes": project.numbers.prefixes, "separator": project.numbers.separator},
         }
     )
     return EXIT_OK
