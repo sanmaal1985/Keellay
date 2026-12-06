@@ -1,8 +1,14 @@
-"""Command-line entry point. Every command prints one JSON object to stdout, so agents can parse the result."""
+"""Command-line entry point. Every command prints one JSON object to stdout, so agents can parse the result.
+
+An agent learns what a command does from its `--help`, so every command's help says what it does, the fields of its
+JSON object and its exit codes; `HELP` holds that text and `build_parser` prints it.
+"""
 
 import argparse
 import json
 import sys
+import textwrap
+from dataclasses import dataclass, field
 from typing import Any
 
 from keellay import __version__
@@ -23,6 +29,210 @@ EXIT_NOT_IMPLEMENTED = 3
 PLANNED = {
     "init": "Lay the method into a project: greenfield from scratch, brownfield after analysis and the owner's yes.",
 }
+
+WRONG_ARGUMENT = "a wrong argument: the usage goes to standard error, with no JSON"
+
+
+@dataclass(frozen=True)
+class CommandHelp:
+    """What `--help` says about one command: the line in its parent's list, what it does, and, for a command that
+    runs, the top-level fields of its JSON object and its exit codes, each with its meaning."""
+
+    summary: str
+    description: str
+    fields: dict[str, str] = field(default_factory=dict)
+    exits: dict[int, str] = field(default_factory=dict)
+
+
+# Keyed by the words of the command: () is `keellay` itself, ("roles", "upgrade") is `keellay roles upgrade`.
+HELP: dict[tuple[str, ...], CommandHelp] = {
+    (): CommandHelp(
+        summary="",
+        description="Vendor-agnostic spec-driven development framework: the method in Markdown, and this CLI, which "
+        "checks a project's artifacts against it and writes the project's role skills.",
+        fields={
+            "command": "the command's name, as typed: check, roles upgrade",
+            "status": "ok, or what went wrong: failed, error, not_implemented",
+        },
+        exits={
+            EXIT_OK: "done",
+            EXIT_FINDINGS: "done, with findings that fail the command",
+            EXIT_CONFIG_ERROR: "the command could not run: an error in the config, the project or the arguments; "
+            "a wrong argument prints the usage to standard error and no JSON",
+            EXIT_NOT_IMPLEMENTED: "the command is not built yet",
+        },
+    ),
+    ("info",): CommandHelp(
+        summary="Show the version and where the method files are.",
+        description="Report Keellay's version and the folder it reads the method from: the copy inside the "
+        "installed package, or the method/ folder of a source checkout. Needs no project.",
+        fields={
+            "command": "info",
+            "status": "ok",
+            "version": "the installed version of Keellay",
+            "method_dir": "the folder of the method files: formats, contracts, procedures",
+            "method_bundled": "true when method_dir is the copy inside the installed package",
+        },
+        exits={EXIT_OK: "done", EXIT_CONFIG_ERROR: WRONG_ARGUMENT},
+    ),
+    ("paths",): CommandHelp(
+        summary="Show the project's root, level and where each artifact section lives.",
+        description="Report the project the current folder belongs to: its root, its level, where each artifact "
+        "section lives as .keellay/config.toml maps it, and the role and number settings. Tools and agents find "
+        "the sections through this command instead of writing paths of their own.",
+        fields={
+            "command": "paths",
+            "status": "ok or error",
+            "root": "the project's root folder",
+            "level": "light, standard or strict",
+            "sections": "each section by name: its path, relative to the root, and whether it exists",
+            "roles": "the role settings: skills, prefix and project",
+            "numbers": "the number settings: the prefix of each numbered kind, and the separator",
+            "message": "on error: what is wrong in the config, and how to fix it",
+        },
+        exits={EXIT_OK: "done", EXIT_CONFIG_ERROR: f"the config is invalid; or {WRONG_ARGUMENT}"},
+    ),
+    ("check",): CommandHelp(
+        summary="Check the project's artifacts against their formats, and the branch and commits of the work.",
+        description="Check the project's artifacts against their formats: front matter, numbers, indexes, links "
+        "and the rules inside each kind of artifact; the role skills against the contracts; and the work the caller "
+        "gives: the branch and the commits after --base. With --staged it reads the files as staged in git, for a "
+        "pre-commit hook.",
+        fields={
+            "command": "check",
+            "status": "ok; failed when a finding has severity error; error when the check could not run",
+            "findings": "a list; each finding has check, severity (error, warning or advice), file, line (or null) "
+            "and message",
+            "message": "on error: what stopped the check",
+        },
+        exits={
+            EXIT_OK: "no finding of severity error; warnings and advice may be listed",
+            EXIT_FINDINGS: "at least one finding of severity error",
+            EXIT_CONFIG_ERROR: f"the config is invalid; --staged or --base outside a git repository; --base names "
+            f"no commit; or git failed; or {WRONG_ARGUMENT}",
+        },
+    ),
+    ("roles",): CommandHelp(
+        summary="Work with the project's role skills: 'roles scaffold' writes their skeleton from the contracts, "
+        "'roles upgrade' brings them to the current contracts.",
+        description="Work with the project's role skills, in the folder set as skills under [roles] in "
+        ".keellay/config.toml. 'roles scaffold' writes their skeleton from the role contracts; 'roles upgrade' "
+        "brings the skills the scaffold wrote to the current contracts. Both print one JSON object whose command is "
+        "'roles scaffold' or 'roles upgrade', and exit with 0 when done and with 2 when the config, the roles asked "
+        "for or the files stop them. Run keellay roles <subcommand> --help for each.",
+    ),
+    ("roles", "scaffold"): CommandHelp(
+        summary="Write the skeleton of the role skills from the contracts, with fill markers in the project sections.",
+        description="Write the skeleton of the role skills from the contracts, with fill markers in their project "
+        "sections, and record in .keellay/manifest.json what was copied from which source. A skill folder that is "
+        "already there is never overwritten.\n\n"
+        "Then fill the markers by the role generation procedure, procedures/role-generation.md in the method "
+        "(keellay info: method_dir), and run keellay check.",
+        fields={
+            "command": "roles scaffold",
+            "status": "ok or error",
+            "skills": "the skill folders written, relative to the root",
+            "message": "on error: what stopped it; nothing is written then, unless a disk or permission failure "
+            "came in the middle",
+        },
+        exits={
+            EXIT_OK: "done",
+            EXIT_CONFIG_ERROR: f"the config is invalid; no skills path is set and --skills is not given; the skills "
+            f"path or the prefix is not valid; a role is unknown; a skill folder is already there; a skill's name or "
+            f"description would be too long; or a file could not be written; or {WRONG_ARGUMENT}",
+        },
+    ),
+    ("roles", "upgrade"): CommandHelp(
+        summary="Bring the role skills to the current contracts, keeping the text of their project sections; "
+        "without --apply, only show the diff.",
+        description="Bring the role skills the scaffold wrote to the current contracts and references, keeping the "
+        "text of their project sections and rewriting their References section; without --apply, only show what "
+        "would change.\n\n"
+        "Show the owner the diffs, then run it again with --apply; see procedures/role-generation.md in the method "
+        "(keellay info: method_dir).",
+        fields={
+            "command": "roles upgrade",
+            "status": "ok or error",
+            "applied": "true when --apply wrote the upgrade, false when it was only shown",
+            "skills": "the skills that differ from the current contracts; each has skill (its folder), files (each "
+            "with path, action: modified, added or removed, and diff) and manifest_update (true when the manifest "
+            "record changes)",
+            "unchanged": "the skills already current",
+            "message": "when no skill the scaffold wrote is found; on error, what stopped it",
+        },
+        exits={
+            EXIT_OK: "done",
+            EXIT_CONFIG_ERROR: f"the config or the manifest is invalid; no skills path is set; a role is unknown or "
+            f"names a skill with no folder; a skill's SKILL.md is missing or cannot be read as one the scaffold wrote; "
+            f"or a file could not be read or written; or {WRONG_ARGUMENT}",
+        },
+    ),
+    **{
+        (name,): CommandHelp(
+            summary=f"(not implemented) {summary}",
+            description=f"{summary} Not built yet: it reports status not_implemented and exits with 3.",
+            fields={
+                "command": name,
+                "status": "not_implemented",
+                "message": "what the command will do",
+            },
+            exits={EXIT_NOT_IMPLEMENTED: "the command is not built yet", EXIT_CONFIG_ERROR: WRONG_ARGUMENT},
+        )
+        for name, summary in PLANNED.items()
+    },
+}
+
+WIDTH = 79  # argparse's own width when it cannot ask the terminal; the help is read by agents more than by people
+
+
+def _wrap(text: str, first: str = "", rest: str = "") -> list[str]:
+    # Never at a hyphen or inside a word: a path or a flag split across two lines could not be copied from the help.
+    return textwrap.wrap(
+        text, WIDTH, initial_indent=first, subsequent_indent=rest, break_on_hyphens=False, break_long_words=False
+    )
+
+
+def _fill(text: str) -> str:
+    return "\n\n".join("\n".join(_wrap(paragraph)) for paragraph in text.split("\n\n"))
+
+
+def _items(title: str, items: dict[str, str]) -> str:
+    """A titled list, one item per line and its meaning wrapped under it, so a reader and a test find each name."""
+    lines = [title]
+    for name, meaning in items.items():
+        lines.extend(_wrap(meaning, f"  {name:<15} ", " " * 18))
+    return "\n".join(lines)
+
+
+def _epilog(words: tuple[str, ...]) -> str | None:
+    """The fields and the exit codes of a command, and for `keellay` itself what every command shares."""
+    help_ = HELP[words]
+    parts = []
+    if words == ():
+        parts.append(
+            _fill(
+                "Every command prints one JSON object on one line of standard output, in ASCII, with at least the "
+                "fields below; the other fields are the command's own. --help and --version print plain text."
+            )
+        )
+    if help_.fields:
+        parts.append(_items("JSON fields:", help_.fields))
+    if help_.exits:
+        parts.append(_items("Exit codes:", {str(code): meaning for code, meaning in sorted(help_.exits.items())}))
+    if words == ():
+        parts.append(_fill("Run keellay <command> --help for what a command does, its JSON fields and its exit codes."))
+    return "\n\n".join(parts) or None
+
+
+def _parser_args(words: tuple[str, ...]) -> dict[str, Any]:
+    """The keyword arguments of `add_parser` for a command: its line in the list, and its own help."""
+    help_ = HELP[words]
+    return {
+        "help": help_.summary,
+        "description": _fill(help_.description),
+        "epilog": _epilog(words),
+        "formatter_class": argparse.RawDescriptionHelpFormatter,
+    }
 
 
 def _emit(payload: dict[str, Any]) -> None:
@@ -158,14 +368,14 @@ def _planned(name: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="keellay", description="Vendor-agnostic spec-driven development framework.")
+    top = _parser_args(())
+    del top["help"]
+    parser = argparse.ArgumentParser(prog="keellay", **top)
     parser.add_argument("--version", action="version", version=f"keellay {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("info", help="Show the version and where the method files are.")
-    commands.add_parser("paths", help="Show the project's root, level and where each artifact section lives.")
-    check = commands.add_parser(
-        "check", help="Check the project's artifacts against their formats, and the branch and commits of the work."
-    )
+    commands.add_parser("info", **_parser_args(("info",)))
+    commands.add_parser("paths", **_parser_args(("paths",)))
+    check = commands.add_parser("check", **_parser_args(("check",)))
     check.add_argument("--staged", action="store_true", help="Check the files as staged in git, for a pre-commit hook.")
     check.add_argument(
         "--base",
@@ -179,18 +389,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="The branch of the work, checked for the form <type>/<change ID> or <type>/<topic> and for its change; "
         "by default the checked-out branch.",
     )
-    roles = commands.add_parser(
-        "roles",
-        help="Work with the project's role skills: 'roles scaffold' writes their skeleton from the contracts, "
-        "'roles upgrade' brings them to the current contracts.",
-    )
+    roles = commands.add_parser("roles", **_parser_args(("roles",)))
     roles_commands = roles.add_subparsers(dest="roles_command", required=True)
-    scaffold_parser = roles_commands.add_parser(
-        "scaffold",
-        help="Write the skeleton of the role skills from the contracts, with fill markers in the project sections.",
-        epilog="Then fill the markers by the role generation procedure, procedures/role-generation.md in the method "
-        "(keellay info: method_dir), and run keellay check.",
-    )
+    scaffold_parser = roles_commands.add_parser("scaffold", **_parser_args(("roles", "scaffold")))
     scaffold_parser.add_argument(
         "roles",
         nargs="*",
@@ -203,13 +404,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="The folder the skills go to, relative to the project root, recorded as skills under [roles] in "
         ".keellay/config.toml; for example .agents/skills.",
     )
-    upgrade_parser = roles_commands.add_parser(
-        "upgrade",
-        help="Bring the role skills to the current contracts, keeping the text of their project sections; without "
-        "--apply, only show the diff.",
-        epilog="Show the owner the diffs, then run it again with --apply; see procedures/role-generation.md in the "
-        "method (keellay info: method_dir).",
-    )
+    upgrade_parser = roles_commands.add_parser("upgrade", **_parser_args(("roles", "upgrade")))
     upgrade_parser.add_argument(
         "roles",
         nargs="*",
@@ -217,8 +412,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Core roles or instances (<core role>-<qualifier>) to upgrade; by default every skill the scaffold wrote.",
     )
     upgrade_parser.add_argument("--apply", action="store_true", help="Write the upgrade instead of only showing it.")
-    for name, summary in PLANNED.items():
-        commands.add_parser(name, help=f"(not implemented) {summary}")
+    for name in PLANNED:
+        commands.add_parser(name, **_parser_args((name,)))
     return parser
 
 
