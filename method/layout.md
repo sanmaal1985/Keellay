@@ -3,7 +3,7 @@
 A project that uses Keellay gets this layout by default:
 
 ```
-AGENTS.md            the project's own file; one line points agents to the constitution
+AGENTS.md            the project's own file; one line points agents to the constitution and the CLI
 docs/
   constitution.md    what every agent reads first: project, owner, read-first list, rules
   product/           PRD, ideas, index with the ideas register
@@ -31,8 +31,9 @@ docs/
   links = ["README.md", "docs/architecture.md"]
   repositories = ["../specs-repo"]
   ```
-- **`AGENTS.md` is not Keellay's.** Keellay adds one line that links to the constitution and edits nothing else in
-  it; agent wiring makes agents that can import a file load the constitution directly.
+- **`AGENTS.md` is not Keellay's.** Keellay adds one line that links to the constitution and names the CLI, where an
+  agent starts with `keellay --help` (see `formats/constitution.md`), and edits nothing else in it; agent wiring makes
+  agents that can import a file load the constitution directly.
 - **One resolver.** Tools, checks and generated role files find sections only through `keellay paths`; nothing
   hardcodes a path.
 - **Brownfield.** `keellay init` detects existing sections and proposes, per section, to map it in place or move it

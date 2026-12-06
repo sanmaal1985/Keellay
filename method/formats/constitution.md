@@ -7,10 +7,10 @@ artifacts; everything else is linked, not repeated.
 ## File
 
 `docs/constitution.md`, one per project. `AGENTS.md` stays the project's own file and carries one line that points
-here:
+here and names Keellay's CLI, which an agent would otherwise meet only when a hook stops a commit:
 
 ```markdown
-Before any work, read [docs/constitution.md](docs/constitution.md) and follow it.
+Before any work, read [docs/constitution.md](docs/constitution.md) and follow it. Keellay's CLI is `keellay`: start with `keellay --help`; every command prints one JSON object.
 ```
 
 The constitution:

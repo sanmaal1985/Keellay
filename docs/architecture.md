@@ -74,7 +74,7 @@ What is built so far is in the [check spec](specs/check.md); the rest is named u
 ## What a project gets
 
 ```
-AGENTS.md            the project's own file; one line points agents to the constitution
+AGENTS.md            the project's own file; one line points agents to the constitution and the CLI
 docs/
   constitution.md    what every agent reads first: the project, who decides, what to read, project-wide rules
   product/           PRD, ideas register
