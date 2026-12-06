@@ -121,7 +121,8 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
 3. The `roles` check of `keellay check` checks the structure: the name and description, the fixed sections against
    the contract, every project section there and no fill marker left, the size limit, the references listed and
    identical to their sources. Whether a filled section carries another project's names is left to review.
-   Behavioural evals — scenario prompts with expected behaviour — are run by the agent.
+   A skill's behaviour is not tested by running the agent on scenarios: a model is not deterministic, so a passing
+   run is no guarantee, and a rule that must hold every time is held by a hook or a check instead.
 
 The contracts themselves, and the hand-off table they share, are checked by Keellay's own tests.
 
