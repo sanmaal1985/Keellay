@@ -40,7 +40,7 @@ should do, cut the phases or write the phase's code.
 | Method change a lesson needs: recorded in the lesson as input for Keellay | waiver for the change it repeated in: owner |
 | New role or instance, strictness level change, through an ADR | owner |
 | Constitution: Project, Read first, Owner and Rules | owner's yes |
-| Project setup: hooks and CI checks, role skills and their evals | owner's yes |
+| Project setup: hooks and CI checks, role skills | owner's yes |
 
 ## Hands off
 

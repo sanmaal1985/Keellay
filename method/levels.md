@@ -11,7 +11,7 @@ Each level adds to the one above.
 |---|---|
 | light | constitution linked from `AGENTS.md`, core roles, PRD and ideas register, changes and plans with role-tagged phases and done-when (no deltas), fresh-context review at close, ADRs and index, lessons and index, owner gates; hooks: index co-change, doc links |
 | standard (default) | living specs and deltas for behaviour changes, the fresh-context review also reads the merged specs, retro at review, before each change closes; CI runs the same checks as the hooks |
-| strict | a delta for every behaviour change (enforced in CI), spec freshness gate, fresh-context review for every change including fixes, skill evals in CI, configurable code-rule gates |
+| strict | a delta for every behaviour change (enforced in CI), spec freshness gate, fresh-context review for every change including fixes, configurable code-rule gates |
 
 An existing project usually starts at light and moves up through an ADR.
 

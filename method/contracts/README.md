@@ -53,7 +53,7 @@ retro, and it does no product, design or code work itself. "Anyone" means any ro
 | Method change a lesson needs: recorded in the lesson as input for Keellay | architect | waiver for the change it repeated in: owner |
 | New role or instance, strictness level change, through an ADR | architect | owner |
 | Constitution: Project, Read first, Owner and Rules | architect | owner's yes |
-| Project setup: hooks and CI checks, role skills and their evals | architect | owner's yes |
+| Project setup: hooks and CI checks, role skills | architect | owner's yes |
 
 A phase is passed when every checker has passed it: the architect always, and the product owner for a phase with a
 result a user can see, in a change that serves a PRD area or an idea.
@@ -143,7 +143,7 @@ All sections are required, in this order.
 | Rules | numbered rules for this role, each marked `[check]` or `[instruction]` | fixed, word for word |
 | Project sections | a table of the sections filled for each project (see below) | filled per project |
 | References | the formats and procedures the role works with, each with when to read it | copied into the skill's `references/` |
-| Scenarios | trigger queries and behaviour scenarios (see below) | not copied; they become the skill's evals |
+| Scenarios | trigger queries and behaviour scenarios (see below) | not copied; they say what the role must get right, and the contract is written to meet them |
 
 How contracts are written:
 
@@ -179,8 +179,8 @@ Each row is one section of the skill that the agent fills for the project, from 
 
 ### Scenarios
 
-Written before the rest of the contract: they say what the role must get right, and the text is the least that makes
-them pass.
+Written before the rest of the contract: they say what the role must get right, and the text is the least that
+meets them.
 
 **Triggers.** Requests that should call the role, and near misses that should not — requests with similar words that
 belong to another role:
@@ -290,7 +290,7 @@ of the Project sections table, so the agent has it where it writes and a rendere
 The agent replaces each marker with the section's text by the
 [role generation procedure](../procedures/role-generation.md). When the method changes, `keellay roles upgrade`
 re-renders the fixed parts, copies changed references again and keeps the filled sections, showing the diff before
-it writes anything (the procedure's Upgrade section); how scenarios run as evals is planned.
+it writes anything (the procedure's Upgrade section).
 
 ## Checked by
 
