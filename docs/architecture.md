@@ -89,8 +89,8 @@ docs/
 
 Every section has an index. Any section can live elsewhere: `config.toml` maps it to the project's own path, and
 every tool finds sections through one resolver, `keellay paths`, instead of hardcoding them. Numbered artifacts carry
-the prefix of their kind, which the project sets too (`C0007` by default, `CH-0007` if it likes). Role skills go
-where each agent expects them.
+the prefix of their kind, which the project sets too, with the separator before the digits (`C0007` by default,
+`CH-0007` with the prefix `CH` and the separator `-`). Role skills go where each agent expects them.
 
 Every project has four core roles — `product-owner`, `architect`, `developer`, `manager` — generated from fixed
 contracts. More roles appear only as instances of a core contract (say `developer-flutter` in a multi-stack repository)
