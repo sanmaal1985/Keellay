@@ -260,6 +260,7 @@ def test_an_artifact_number_in_depends_on_is_not_a_phase(capsys, monkeypatch, pr
 
 def test_a_phase_that_does_not_exist_is_still_found_next_to_a_number(capsys, monkeypatch, project):
     plan = change("CH-0001-x").replace("- Depends on: —", "- Depends on: 3, after CH-0007")
+    assert "after CH-0007" in plan
     write(project, "docs/changes/CH-0001-x/plan.md", plan)
     _, out = run_check(project, capsys, monkeypatch)
     [finding] = of(out, "phases")
@@ -312,3 +313,29 @@ def test_prefixes_and_separators_of_any_form(capsys, monkeypatch, project, confi
     _, out = run_check(project, capsys, monkeypatch)
     findings = of(out, "front-matter")
     assert (findings == []) is valid, findings
+
+
+@pytest.mark.parametrize(
+    "path, text, expected",
+    [
+        ("docs/adr/ADR-0013-x.md", adr("ADR-0013").replace("id: ADR-0013\n", "id:\n"), "ADR-0013"),
+        ("docs/adr/ADR-0013-x.md", adr("ADR-0013").replace("id: ADR-0013\n", ""), "id"),
+        ("docs/product/ideas/IDEA-0005-x.md", idea("IDEA-0005").replace("id: IDEA-0005\n", "id:\n"), "IDEA-0005"),
+        ("docs/changes/CH-0008-x/plan.md", change("CH-0008-x").replace("id: CH-0008-x\n", ""), "id"),
+    ],
+)
+def test_an_empty_or_missing_number_in_the_projects_form(capsys, monkeypatch, project, path, text, expected):
+    assert text not in (adr("ADR-0013"), idea("IDEA-0005"), change("CH-0008-x"))
+    write(project, path, text)
+    _, out = run_check(project, capsys, monkeypatch)
+    findings = [f for f in of(out, "front-matter") if f["file"] == path]
+    assert any(expected in f["message"] for f in findings), findings
+
+
+def test_a_lesson_number_inside_a_word_is_no_waiver(capsys, monkeypatch, project):
+    write(project, ".keellay/config.toml", '[numbers]\nlesson = "教訓"\n')
+    write(project, "docs/changes/archive/C0007-x/plan.md", change("C0007-x", "closed", "1. 見教訓0003 waived."))
+    write(project, "docs/lessons/教訓0003-x.md", lesson("教訓0003", ["2026-03-02, C0001: a.", "2026-04-15, C0007: b."]))
+    _, out = run_check(project, capsys, monkeypatch)
+    [finding] = of(out, "lessons")
+    assert "C0007" in finding["message"]

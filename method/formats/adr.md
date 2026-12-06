@@ -10,8 +10,8 @@ change stays in that change's Decisions section.
 
 ## File
 
-`docs/adr/<number>-<topic>.md`, where the number is the ADR prefix, `A` by default, and at least four digits
-(`A0012`), sequential and never reused (see Numbers in the formats' README).
+`docs/adr/<number>-<topic>.md`, where the number is the ADR prefix (`A` by default), the separator (empty by
+default) and at least four digits (`A0012`), sequential and never reused (see Numbers in the formats' README).
 
 ```markdown
 ---

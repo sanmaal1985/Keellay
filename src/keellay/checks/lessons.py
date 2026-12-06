@@ -67,7 +67,7 @@ def _check_lesson(lesson: Artifact, source: Source, plans: dict[int, Artifact], 
             waived = (
                 decisions is not None
                 and lesson_id
-                and re.search(rf"(?<![A-Za-z0-9]){re.escape(lesson_id)}(?![0-9])", decisions.text())
+                and re.search(rf"(?<![^\W_]){re.escape(lesson_id)}(?!\d)", decisions.text())
             )
             if not waived:
                 findings.append(

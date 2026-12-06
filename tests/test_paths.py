@@ -11,6 +11,9 @@ from keellay.cli import EXIT_CONFIG_ERROR, main
 from keellay.method_files import method_dir
 from keellay.paths import DEFAULT_SECTIONS
 
+# A TOML escape is written with its backslash built apart, so no editor or tool turns it into the character.
+BACKSLASH = chr(92)
+
 
 def run(capsys, *argv):
     code = main(list(argv))
@@ -98,6 +101,9 @@ def test_config_overrides_level_and_sections(capsys, tmp_path, monkeypatch):
         ('[numbers]\nseparator = "-7"\n', "'-7'"),
         ('[numbers]\nseparator = ".."\n', "'..'"),
         ('[numbers]\nseparator = ":"\n', "':'"),
+        ('[numbers]\nseparator = "@{"\n', "'@{'"),
+        (f'[numbers]\nseparator = "-{BACKSLASH}u0001"\n', "'-\\x01'"),
+        (f'[numbers]\nseparator = "{BACKSLASH}u007f"\n', "'\\x7f'"),
         ("[numbers]\nseparator = 1\n", "separator"),
         ("[numbers]\nseparator = true\n", "separator"),
         ('numbers = "C"\n', "[numbers]"),

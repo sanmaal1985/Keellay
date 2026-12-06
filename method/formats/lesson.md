@@ -6,8 +6,8 @@ checklist item or, weakest, a rule in the constitution or the agent instructions
 
 ## File
 
-`docs/lessons/<number>-<topic>.md`, where the number is the lesson prefix, `L` by default, and at least four digits
-(`L0003`), sequential and never reused (see Numbers in the formats' README).
+`docs/lessons/<number>-<topic>.md`, where the number is the lesson prefix (`L` by default), the separator (empty by
+default) and at least four digits (`L0003`), sequential and never reused (see Numbers in the formats' README).
 
 ```markdown
 ---
