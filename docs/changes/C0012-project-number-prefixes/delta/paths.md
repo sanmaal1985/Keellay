@@ -32,8 +32,10 @@ out keeps its default.
 If `.keellay/config.toml` cannot be parsed, names an unknown level or section, gives a section a value that is
 neither a path nor `false`, has under `[roles]` an unknown key, a `skills`, `prefix` or `project` that is not a
 string, or a `skills` that is absolute, is the project root or leaves it, or has under `[numbers]` an unknown key, a
-prefix that is not one or more letters, two kinds with the same prefix, or a `separator` other than empty, `-` or
-`_`, then the CLI shall report status `error` with a message that names the problem, and exit with code 2.
+prefix that is not one or more letters, two kinds with the same prefix, or a `separator` that is not a string or
+holds a letter, a digit, whitespace, `..` or a character that a file name on Windows or a git branch name cannot hold
+(`/ \ : * ? " < > | ~ ^ [`), then the CLI shall report status `error` with a message that names the problem, and exit
+with code 2.
 
 #### Scenario: unknown level
 

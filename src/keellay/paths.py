@@ -51,8 +51,9 @@ class Roles:
 # Numbered kind -> its default prefix. The prefixes are the project's setting, not the method's; these are what a
 # project gets when its config does not set them.
 DEFAULT_PREFIXES = {"change": "C", "idea": "I", "adr": "A", "lesson": "L"}
-# Empty by default: `C0007`. `.` would read as a file extension, `/` and spaces break paths and branch names.
-SEPARATORS = ("", "-", "_")
+# The separator is empty by default (`C0007`). Letters and digits would run into the prefix and the number; these
+# characters, and whitespace, cannot stand in a file name on Windows or in a git branch name.
+SEPARATOR_REFUSED = set('/\\:*?"<>|~^[')
 
 
 @dataclass(frozen=True)
@@ -123,6 +124,12 @@ def load_project(root: Path | None = None, config_text: str | None = None, confi
     )
 
 
+def _separator_allowed(value: object) -> bool:
+    if not isinstance(value, str) or ".." in value:  # `..` cannot stand in a git branch name
+        return False
+    return not any(char.isalnum() or char.isspace() or char in SEPARATOR_REFUSED for char in value)
+
+
 def _numbers(config: dict[str, Any]) -> Numbers:
     settings = config.get("numbers", {})
     if not isinstance(settings, dict):
@@ -131,9 +138,10 @@ def _numbers(config: dict[str, Any]) -> Numbers:
     separator = ""
     for key, value in settings.items():
         if key == "separator":
-            if value not in SEPARATORS:
+            if not _separator_allowed(value):
                 raise ConfigError(
-                    f"{CONFIG_FILE.as_posix()}: separator {value!r} under [numbers] must be '', '-' or '_'"
+                    f"{CONFIG_FILE.as_posix()}: separator {value!r} under [numbers] must be a string without letters, "
+                    f"digits, whitespace, '..' or any of {''.join(sorted(SEPARATOR_REFUSED))}"
                 )
             separator = value
         elif key not in DEFAULT_PREFIXES:

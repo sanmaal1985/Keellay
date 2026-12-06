@@ -91,8 +91,15 @@ def test_config_overrides_level_and_sections(capsys, tmp_path, monkeypatch):
         ('[numbers]\nadr = ""\n', "'adr'"),
         ("[numbers]\nadr = 3\n", "'adr'"),
         ('[numbers]\ntask = "T"\n', "task"),
-        ('[numbers]\nseparator = "."\n', "'.'"),
+        ("[numbers]\nadr = true\n", "'adr'"),
+        ('[numbers]\nseparator = "/"\n', "'/'"),
+        ('[numbers]\nseparator = " "\n', "' '"),
+        ('[numbers]\nseparator = "x"\n', "'x'"),
+        ('[numbers]\nseparator = "-7"\n', "'-7'"),
+        ('[numbers]\nseparator = ".."\n', "'..'"),
+        ('[numbers]\nseparator = ":"\n', "':'"),
         ("[numbers]\nseparator = 1\n", "separator"),
+        ("[numbers]\nseparator = true\n", "separator"),
         ('numbers = "C"\n', "[numbers]"),
     ],
 )
@@ -140,6 +147,9 @@ def test_numbers_without_a_config(capsys, tmp_path, monkeypatch):
             "_",
         ),
         ('[numbers]\nchange = "I"\nidea = "C"\n', {"change": "I", "idea": "C", "adr": "A", "lesson": "L"}, ""),
+        ('[numbers]\nseparator = "."\n', {"change": "C", "idea": "I", "adr": "A", "lesson": "L"}, "."),
+        ('[numbers]\nseparator = "#"\n', {"change": "C", "idea": "I", "adr": "A", "lesson": "L"}, "#"),
+        ('[numbers]\nseparator = ""\n', {"change": "C", "idea": "I", "adr": "A", "lesson": "L"}, ""),
     ],
 )
 def test_the_projects_own_numbers(capsys, tmp_path, monkeypatch, config, prefixes, separator):
