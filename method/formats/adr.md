@@ -86,6 +86,7 @@ Replaced:
 | ADR | Replaced by |
 |---|---|
 | [A0004](A0004-session-lifetime.md) | A0012 |
+| [A0007](A0007-remember-me.md) | A0012 |
 ```
 
 ## Checked by

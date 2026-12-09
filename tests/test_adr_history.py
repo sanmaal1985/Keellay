@@ -154,7 +154,7 @@ def test_no_earlier_state_given(capsys, monkeypatch, project):
     assert adr_findings(out) == []
 
 
-# What is not there (L0020)
+# What is not there: a section added or deleted, a file that cannot be read, a deleted ADR, both inputs given
 
 
 def test_history_section_added_with_one_entry(capsys, monkeypatch, project):
