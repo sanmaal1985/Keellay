@@ -96,8 +96,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         summary="Check the project's artifacts against their formats, and the branch and commits of the work.",
         description="Check the project's artifacts against their formats: front matter, numbers, indexes, links "
         "and the rules inside each kind of artifact; the role skills against the contracts; and the work the caller "
-        "gives: the branch and the commits after --base. With --staged it reads the files as staged in git, for a "
-        "pre-commit hook.",
+        "gives: the branch, the commits after --base, and the edits of accepted ADRs since --base. With --staged it "
+        "reads the files as staged in git, for a pre-commit hook, and compares the ADRs with HEAD when no --base is "
+        "given.",
         fields={
             "command": "check",
             "status": "ok; failed when a finding has severity error; error when the check could not run",
@@ -345,7 +346,7 @@ def _check(args: argparse.Namespace) -> int:
         else:
             project = load_project()
             source = WorkingTree(project.root)
-        work = read_work(project.root, is_git_repository(project.root), args.base, args.branch)
+        work = read_work(project.root, is_git_repository(project.root), args.base, args.branch, args.staged)
         findings = run_checks(project, source, work)
     except ConfigError as problem:
         return error(str(problem))

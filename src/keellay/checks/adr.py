@@ -1,14 +1,73 @@
-"""The `adr` check: `supersedes` and `superseded-by` name each other, and the status agrees with them.
+"""The `adr` check: `supersedes` and `superseded-by` name each other, the status agrees with them, and an accepted ADR
+edited in place records the edit in its `## History`.
 
 Each link between a new ADR and the one it replaces is written twice, once on each side; a side that is missing is
 reported on the ADR that should carry it. Values of the wrong form are the front-matter check's findings.
+
+An accepted ADR stays the decision in force on its topic and is edited in place, so its History is how a reader sees
+what changed. The edit is found by comparing the ADR with its earlier state, which only git holds: without a base or a
+staged commit there is nothing to compare, and the comparison is left out.
 """
 
 from keellay.checks import Finding
-from keellay.checks.artifacts import Artifact, FrontMatter
+from keellay.checks.artifacts import Artifact, FrontMatter, FrontMatterError, parse_front_matter, section_path
+from keellay.checks.markdown import section
 from keellay.checks.numbering import Numbering
+from keellay.checks.source import Source
+from keellay.checks.work import Earlier
+from keellay.paths import Project
 
 CHECK = "adr"
+# A missing History entry is always a slip, since every edit of the body needs one; a warning would not stop the
+# pre-commit hook, which is where a project without CI sees it. A light project is only told.
+EDIT_SEVERITY = {"light": "warning", "standard": "error", "strict": "error"}
+HISTORY = "History"
+
+
+def edits(project: Project, artifacts: list[Artifact], source: Source, earlier: Earlier | None) -> list[Finding]:
+    folder = section_path(project, "adr")
+    if earlier is None or folder is None:
+        return []
+    adrs = {artifact.file: artifact for artifact in artifacts if artifact.kind == "adr" and artifact.meta is not None}
+    findings = []
+    for now, then in sorted(earlier.changed(folder).items()):
+        adr = adrs.get(now)
+        old_text = earlier.read(then) if adr else None
+        if adr is None or old_text is None:
+            continue
+        try:
+            old_meta, _ = parse_front_matter(old_text)
+        except FrontMatterError:
+            continue  # nothing accepted to compare with; the file now is the front-matter check's
+        if old_meta.get("status") != "accepted":
+            continue
+        new_text = source.read(now)
+        if _body(new_text) == _body(old_text) or _entries(new_text) > _entries(old_text):
+            continue
+        heading = section(new_text, HISTORY)
+        findings.append(
+            Finding(
+                CHECK,
+                EDIT_SEVERITY[project.level],
+                now,
+                heading.line if heading else adr.meta_lines.get("status", 1),
+                f"the ADR was `accepted` at {earlier.name} and its body has changed since, with no new entry under "
+                f"`## {HISTORY}`; add one: the date, who decided, what changed and why, and the options weighed",
+            )
+        )
+    return findings
+
+
+def _body(text: str) -> list[str]:
+    """The lines after the front matter; line endings do not count, so a checkout with CRLF is no edit."""
+    lines = text.splitlines()
+    end = next((index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---"), 0)
+    return lines[end + 1 :]
+
+
+def _entries(text: str) -> int:
+    history = section(text, HISTORY)
+    return len(history.items()) if history else 0
 
 
 def check(artifacts: list[Artifact], numbering: Numbering) -> list[Finding]:
