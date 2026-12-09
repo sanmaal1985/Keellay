@@ -24,7 +24,7 @@ Common rules:
 | [spec.md](spec.md) | Living spec: requirements with IDs, EARS statements, scenarios | draft |
 | [delta.md](delta.md) | Spec delta: where it lives, how and when it is merged into the living spec | draft |
 | [bugfix.md](bugfix.md) | Fix path: current / expected / unchanged | draft |
-| [adr.md](adr.md) | ADR: append-only decision, supersede rule, index of what is in force | draft |
+| [adr.md](adr.md) | ADR: one decision per topic, edited in place with a History, index of what is in force | draft |
 | [lesson.md](lesson.md) | Lesson: occurrences, gap, rule, mechanism; repeats force a mechanism | draft |
 | [prd.md](prd.md) | PRD: purpose, users, non-goals, areas with stable IDs that changes and ideas link to | draft |
 | [idea.md](idea.md) | Idea: proposal, assessment with a verdict, owner's outcome; the ideas register | draft |

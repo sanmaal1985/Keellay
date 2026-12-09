@@ -9,7 +9,7 @@ docs/
   product/           PRD, ideas, index with the ideas register
   specs/             living specs, one per capability, index
   changes/           open changes (plan, delta); closed ones move to changes/archive/
-  adr/               append-only ADRs, index of what is in force
+  adr/               ADRs, one per topic, edited with a History; index of what is in force
   lessons/           one file per lesson, active-lessons index
 .keellay/
   config.toml        method version, level, section paths, check settings, role settings, number settings, adapters

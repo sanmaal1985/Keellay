@@ -45,7 +45,7 @@ retro, and it does no product, design or code work itself. "Anyone" means any ro
 | Fix: tests and the fix commit carrying the current / expected / unchanged lines | developer | — |
 | Fix review at level strict, in a fresh context | architect | — |
 | Re-review of fixes after the review at close that change a rule, a decision or more than wording, in a fresh context | architect | — |
-| ADR: write, supersede, index | architect | `accepted`: owner |
+| ADR: write, edit with a History entry, supersede, index | architect | `accepted`: owner |
 | Lesson: record an occurrence when the process fails | anyone | — |
 | Retro at review, before close; lesson counts, statuses (`mechanized`, `retired`) and index | manager | mechanism waiver: owner |
 | Mechanism for a lesson repeated in a change, small (a rule in a role skill's project section, a checklist item, a constitution rule): made at review | architect | owner's yes |
