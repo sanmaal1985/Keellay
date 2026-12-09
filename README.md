@@ -33,8 +33,8 @@ What works today:
 - **`keellay roles upgrade`** — brings those skills to the current contracts when the method changes, keeping
   the text of their project sections; it shows the diff and writes only with `--apply`.
 - **`keellay check`** — checks the artifacts' front matter, numbers, indexes and links (also into a listed
-  neighbouring repository), the rules inside them, the branch and fix commits, and the role skills, for git
-  hooks and CI; it prints its findings as JSON.
+  neighbouring repository), the rules inside them, the branch, fix commits and edits of accepted ADRs, and the
+  role skills, for git hooks and CI; it prints its findings as JSON.
 - **`keellay paths`** and **`keellay info`** — where a project's artifacts live and how it numbers them, and the
   version and where the method files are.
 
