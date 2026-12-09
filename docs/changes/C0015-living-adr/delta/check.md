@@ -10,12 +10,12 @@ capability: check
 
 When `--base` is given, or else `--staged`, the CLI shall compare every ADR with its earlier state, the file where the
 work left the base (the merge base of the base and HEAD) when `--base` is given and at HEAD otherwise, where an ADR
-that git finds renamed since then is compared with the file it was renamed from; it shall report, as check `adr`, an ADR that was `accepted` in its earlier state, whose body
-(the text after its front matter) differs from the earlier body, and whose `## History` section has no more top-level
-list items than the earlier one had; at severity warning at level light and error at levels standard and strict. An
-ADR with no earlier state, or one that was not `accepted` in it, shall not be compared, and a change to the front
-matter alone is not an edit of the body; with neither `--base` nor `--staged`, the comparison is skipped
-(REQ-check-017).
+that git finds renamed since then is compared with the file it was renamed from; it shall report, as check `adr`, an
+ADR that was `accepted` in its earlier state, whose body (the text after its front matter) differs from the earlier
+body, and whose `## History` section has no more top-level bulleted list items (`-`, `*` or `+`) than the earlier one
+had; at severity warning at level light and error at levels standard and strict. An ADR with no earlier state, or one
+that was not `accepted` in it, shall not be compared, and a change to the front matter alone is not an edit of the
+body; with neither `--base` nor `--staged`, the comparison is skipped (REQ-check-017).
 
 #### Scenario: accepted ADR edited without a History entry
 
