@@ -199,6 +199,18 @@ def test_adr_deleted(capsys, monkeypatch, project):
     assert adr_findings(out) == []
 
 
+def test_staged_before_the_first_commit(capsys, monkeypatch, tmp_path):
+    """With no commit yet there is no earlier state: nothing was accepted before, so nothing is compared."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    add_constitution(tmp_path)
+    write(tmp_path, ADR, adr())
+    git(tmp_path, "add", "-A")
+    no_head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=tmp_path, capture_output=True)
+    assert no_head.returncode != 0
+    _, out = run_check(tmp_path, capsys, monkeypatch, "--staged")
+    assert adr_findings(out) == []
+
+
 def test_base_and_staged_compare_with_the_base(capsys, monkeypatch, project):
     edit_decision(project, ["2026-11-21, owner: accepted."])
     commit_all(project, "docs: edit the decision")

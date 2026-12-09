@@ -29,7 +29,7 @@ def edits(project: Project, artifacts: list[Artifact], source: Source, earlier: 
     if earlier is None or folder is None:
         return []
     adrs = {artifact.file: artifact for artifact in artifacts if artifact.kind == "adr" and artifact.meta is not None}
-    findings = []
+    findings: list[Finding] = []
     for now, then in sorted(earlier.changed(folder).items()):
         adr = adrs.get(now)
         old_text = earlier.read(then) if adr else None
