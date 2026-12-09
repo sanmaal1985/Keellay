@@ -100,6 +100,7 @@ def run_checks(project: Project, source: Source, work: Work | None = None) -> li
     findings += ideas.check(project, found, source)
     findings += lessons.check(found, source, numbering)
     findings += adr.check(found, numbering)
+    findings += adr.edits(project, found, source, work.earlier)
     findings += prd.check(project, found, source)
     findings += constitution.check(project, source)
     findings += deltas.check(project, found, source)

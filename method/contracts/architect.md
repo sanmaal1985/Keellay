@@ -35,7 +35,7 @@ should do, cut the phases or write the phase's code.
 | `review → closed`, move to archive; ideas it carries → `done` | owner's yes |
 | Fix review at level strict, in a fresh context | — |
 | Re-review of fixes after the review at close that change a rule, a decision or more than wording, in a fresh context | — |
-| ADR: write, supersede, index | `accepted`: owner |
+| ADR: write, edit with a History entry, supersede, index | `accepted`: owner |
 | Mechanism for a lesson repeated in a change, small (a rule in a role skill's project section, a checklist item, a constitution rule): made at review | owner's yes |
 | Method change a lesson needs: recorded in the lesson as input for Keellay | waiver for the change it repeated in: owner |
 | New role or instance, strictness level change, through an ADR | owner |
@@ -97,8 +97,9 @@ Every hand-off goes through the manager.
    listed in Close.
 7. [check] A requirement touched by two open changes is flagged when the second delta is written (`keellay check`:
    deltas).
-8. [check] An accepted ADR is not edited; a changed decision is a new ADR that supersedes it (`keellay check`,
-   planned: ADRs).
+8. [check] A changed decision edits its accepted ADR in place, with the owner's yes, and adds an entry under
+   `## History`; a new ADR that supersedes others is written only for a decision that replaces several topics or
+   ends one (`keellay check`: adr, with `--base` or `--staged`).
 9. [instruction] A decision that matters after the change closes becomes an ADR; one that matters only inside the
    change stays in the plan's Decisions.
 
@@ -158,12 +159,12 @@ Every hand-off goes through the manager.
 - THEN the plan records the phase as not passed, with the failing test
 - AND the agent hands the failed result to the manager, not a pass
 
-### Scenario: a changed decision gets a new ADR
+### Scenario: a changed decision edits its ADR
 
-- GIVEN an accepted ADR and an owner decision that changes it
+- GIVEN an accepted ADR and an owner decision that changes it on the same topic
 - WHEN the agent records the new decision
-- THEN it writes a new ADR with `supersedes` that restates the whole rule
-- AND the old ADR's body is unchanged; only its status and `superseded-by` change
+- THEN it edits that ADR in place so that it states the whole rule as it is now
+- AND it adds an entry under `## History` with the date, who decided, what changed and why, and the options weighed
 
 ### Scenario: no review of its own work
 

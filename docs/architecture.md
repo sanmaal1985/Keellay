@@ -81,7 +81,7 @@ docs/
   product/           PRD, ideas register
   specs/             living specs: what the system does now, one per capability
   changes/           open changes with plans and spec deltas; closed ones in changes/archive/
-  adr/               decisions, append-only, with an index of what is in force
+  adr/               decisions, one per topic, edited with a History; an index of what is in force
   lessons/           lessons from retros, with an index of the active ones
 .keellay/
   config.toml        method version, strictness level, section paths, number prefixes, agents
@@ -188,7 +188,7 @@ mechanism holds where a reminder depends on the next session reading it.
 | CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
 | CLI: delta merge | planned; command not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |
-| Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, PRD areas, constitution, deltas, requirements, branch, fix commit lines, role skills | built — [specs/check.md](specs/check.md) |
+| Checks: front matter, numbers, indexes, links (also into a listed neighbouring repository), phases of a plan, ideas, lessons, superseded ADRs, edits of accepted ADRs without a History entry, PRD areas, constitution, deltas, requirements, branch, fix commit lines, role skills | built — [specs/check.md](specs/check.md) |
 | Checks: the rest named under "Checked by" in the formats as `keellay check` | planned |
 | Rules named under "Checked by" as checked by review (requirement IDs not reused, a PRD area not removed, the three rules of a constitution, the Current, Expected and Unchanged lines in the description of a `fix/` pull request) | not checked by `keellay check` |
 | Packages on PyPI | not published |
