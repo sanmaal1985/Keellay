@@ -64,8 +64,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
     ("init",): CommandHelp(
         summary="Lay the method into a new project: the layout, the constitution, the role skeletons, the checks.",
         description="Lay the method into a new project: .keellay/config.toml with the level, the sections of the "
-        "layout with their indexes, the constitution, the line in AGENTS.md that points to it, and the skeletons of "
-        "the four core role skills.\n\n"
+        "layout with their indexes, the constitution, the line in AGENTS.md that points to it, the skeletons of the "
+        "four core role skills and, last, a git pre-commit hook that runs keellay check --staged (keellay must be on "
+        "the PATH; outside a git repository there is no hook, and a warning says so).\n\n"
         "First it looks for signs that work in the project has already begun, with any agent or none, and rates its "
         "confidence that the project is new. high, no sign: it lays the method down. medium, only weak signs (other "
         "Markdown): it writes nothing and reports needs_confirmation; ask the owner, and on a yes run it again with "
@@ -82,7 +83,8 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             "confidence": "high, medium or low: how sure init is that the project is new",
             "found": "the signs of work already begun; each has path, strength (strong or weak) and what",
             "level": "the level laid down: light, standard or strict",
-            "files": "the files and skill folders written, relative to the root",
+            "files": "the files and skill folders written, relative to the root, the pre-commit hook among them",
+            "warnings": "what was left out, and why: outside a git repository, the hook",
             "next": "the next step: fill the role skills in the folder it names",
             "message": "on error, needs_confirmation or not_implemented: what stopped it and what to do",
         },
@@ -416,6 +418,7 @@ def _init(args: argparse.Namespace) -> int:
             "found": [sign.to_json() for sign in laid.assessment.found],
             "level": args.level,
             "files": laid.files,
+            "warnings": laid.warnings,
             "next": f"fill the role skills in {laid.skills} by the role generation procedure, "
             "procedures/role-generation.md in the method (keellay info: method_dir), then run keellay check and "
             "commit",

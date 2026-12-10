@@ -3,8 +3,8 @@
 What `keellay init` lays down in a new project, one file per file it writes. Each follows its format in
 [formats/](../formats/); `$project`, `$date`, `$level` and `$skills` stand for the project's name (its root folder's
 name), the day `init` runs, the level and the folder of the role skills, and `$project_yaml` for the name as front
-matter holds it, quoted when it needs to be. The role skills themselves are not here:
-`init` writes them from the [contracts](../contracts/) as `keellay roles scaffold` does.
+matter holds it, always quoted. The role skills themselves are not here: `init` writes them from the
+[contracts](../contracts/) as `keellay roles scaffold` does.
 
 | Template | Laid down as | Level |
 |---|---|---|
@@ -17,3 +17,4 @@ matter holds it, quoted when it needs to be. The role skills themselves are not 
 | [changes/README.md](changes/README.md) | `docs/changes/README.md` | all |
 | [adr/README.md](adr/README.md) | `docs/adr/README.md` | all |
 | [lessons/README.md](lessons/README.md) | `docs/lessons/README.md` | all |
+| [pre-commit](pre-commit) | the repository's `pre-commit` hook, written last; none outside git | all |

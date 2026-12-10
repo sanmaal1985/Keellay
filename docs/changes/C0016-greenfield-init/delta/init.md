@@ -102,6 +102,12 @@ Verified by: `tests/test_init.py::test_skills_go_to_the_folder_given`,
 The CLI shall write a `pre-commit` hook in the repository's hooks folder that runs `keellay check --staged` and stops
 the commit when it fails, and shall write it after the constitution and the `AGENTS.md` line.
 
+Verified by: `tests/test_init_hook.py::test_init_writes_the_hook_after_the_rest`,
+`tests/test_init_hook.py::test_a_commit_with_the_role_skeletons_not_filled_is_stopped`,
+`tests/test_init_hook.py::test_a_commit_with_the_role_skills_filled_goes_through`,
+`tests/test_init_hook.py::test_the_hook_goes_where_core_hooks_path_points`,
+`tests/test_init_hook.py::test_a_hook_already_there_is_a_strong_sign`
+
 #### Scenario: a commit with the role skeletons not filled
 
 - GIVEN `keellay init` has run in an empty git repository
@@ -112,6 +118,8 @@ the commit when it fails, and shall write it after the constitution and the `AGE
 
 If `keellay init` runs outside a git repository, then the CLI shall write everything but the hook, report status `ok`
 with a warning that no hook was installed, and exit with code 0.
+
+Verified by: `tests/test_init_hook.py::test_outside_git_everything_but_the_hook_is_written_with_a_warning`
 
 #### Scenario: a folder without git
 

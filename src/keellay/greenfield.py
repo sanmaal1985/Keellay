@@ -8,6 +8,8 @@ project as it was, and nothing `init` finds is ever deleted or changed.
 
 import datetime
 import json
+import stat
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
@@ -71,6 +73,7 @@ class Laid:
     files: list[str]
     skills: str
     assessment: Assessment
+    warnings: list[str]
 
 
 def init(
@@ -93,8 +96,9 @@ def init(
     project = load_project(root, config_text, config_given=True)
     skill_folders = [f"{skills}/{item.name(project.roles.prefix)}" for item in wanted_roles([])]
 
+    hook = _hook_path(root) if in_git else None
     try:
-        assessment = assess(root, in_git, _layout_paths(level, skill_folders))
+        assessment = assess(root, in_git, _layout_paths(level, skill_folders), hook)
     except AssessmentError as error:
         raise InitError(str(error)) from error
     if assessment.confidence == "low":
@@ -121,7 +125,30 @@ def init(
     # An AGENTS.md with text is a strong sign, so the one here is missing or empty and gets the line alone.
     (root / AGENTS_FILE).write_bytes((templates / "agents-line.txt").read_bytes())
     files.append(AGENTS_FILE)
-    return Laid(files=sorted(files) + written_skills, skills=skills, assessment=assessment)
+
+    # The hook comes last: once it is there, a commit runs `keellay check`, which needs the constitution and the line.
+    warnings = []
+    if hook is None:
+        warnings.append(
+            "no git repository here, so no pre-commit hook was installed and nothing checks a commit; after git "
+            "init, copy templates/pre-commit from the method (keellay info: method_dir) to .git/hooks/pre-commit"
+        )
+    else:
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_bytes((templates / "pre-commit").read_bytes())
+        hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        files.append(hook.relative_to(root).as_posix() if hook.is_relative_to(root) else hook.as_posix())
+    return Laid(files=sorted(files) + written_skills, skills=skills, assessment=assessment, warnings=warnings)
+
+
+def _hook_path(root: Path) -> Path:
+    """Where git runs the `pre-commit` hook from: `.git/hooks`, or the folder `core.hooksPath` names."""
+    found = subprocess.run(
+        ["git", "rev-parse", "--git-path", "hooks/pre-commit"], cwd=root, capture_output=True, text=True, check=False
+    )
+    if found.returncode != 0:
+        raise InitError(f"git could not tell where the hooks go: {found.stderr.strip()}. Nothing was written")
+    return (root / found.stdout.strip()).resolve()
 
 
 def _planned_files(level: str) -> dict[str, str]:

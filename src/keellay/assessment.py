@@ -61,13 +61,18 @@ class Assessment:
     found: list[Sign]
 
 
-def assess(root: Path, in_git: bool, layout_paths: list[str]) -> Assessment:
-    """Rate the confidence that the project at `root` is new, from its files and the paths `init` would write."""
+def assess(root: Path, in_git: bool, layout_paths: list[str], hook: Path | None = None) -> Assessment:
+    """Rate the confidence that the project at `root` is new, from its files, the paths `init` would write and the
+    `pre-commit` hook it would write, which git keeps outside the files it lists."""
     signs: dict[str, Sign] = {}
 
     def add(sign: Sign) -> None:
         if sign.path not in signs or signs[sign.path].strength == WEAK:
             signs[sign.path] = sign
+
+    if hook is not None and hook.exists():
+        shown = hook.relative_to(root).as_posix() if hook.is_relative_to(root) else hook.as_posix()
+        add(Sign(shown, STRONG, "a pre-commit hook already there: checks someone set up"))
 
     # A folder of the layout counts even when empty, which git would not list: `init` would write into it.
     for path in layout_paths:
