@@ -60,8 +60,9 @@ keellay init                # --level light | standard | strict, standard by def
 
 `init` prints one JSON object; its `next` field says what to do next: an agent fills the role skills by the
 [role generation procedure](method/procedures/role-generation.md), then `keellay check` passes and the first commit
-goes through the hook. The CI workflow `init` writes installs Keellay at the same tag, so the tag `v0.1.0` must exist
-on GitHub for it to run.
+goes through the hook. The hook runs the `keellay` first on the PATH, so keep it the version that ran `init`; another
+version compares the skills with its own method and reports differences. The CI workflow `init` writes installs
+Keellay at the same tag, so the tag `v0.1.0` must exist on GitHub for it to run.
 
 A folder that already has other Markdown files gets `needs_confirmation` (exit 4) and nothing is written; after the
 owner agrees, `keellay init --confirmed` lays the method down next to them. A folder that already has an agent setup

@@ -3,4 +3,7 @@
 level = "$level"
 
 [roles]
-skills = "$skills"
+skills = $skills_toml
+# Set here so the skills' names stay the same when the folder is renamed or checked out under another name.
+prefix = $prefix_toml
+project = $project_toml

@@ -18,13 +18,17 @@ only weak signs, and leaves a project with strong signs to brownfield, which it 
 ### REQ-init-001: The layout for the level
 
 When `keellay init` runs in a project rated `high`, or `medium` with `--confirmed`, the CLI shall write
-`.keellay/config.toml` with the level, the sections of `method/layout.md` with their indexes, the constitution, the
-`AGENTS.md` line, the core role skeletons, the git hook and, at levels standard and strict, the CI workflow; report
+`.keellay/config.toml` with the level and the role settings `skills`, `prefix` and `project`, so the skills keep
+their names when the folder is renamed, the sections of `method/layout.md` with their indexes, the constitution,
+the `AGENTS.md` line, the core role skeletons, the git hook and, at levels standard and strict, the CI workflow; report
 status `ok` with the files written; and exit with code 0. At level light it shall leave out the `specs` section and
 the CI workflow.
 
 Verified by: `tests/test_init.py::test_init_lays_down_the_layout_for_standard`,
-`tests/test_init.py::test_init_at_level_light_leaves_out_the_specs`
+`tests/test_init.py::test_init_at_level_light_leaves_out_the_specs`,
+`tests/test_init.py::test_a_project_renamed_after_init_keeps_its_skill_names`,
+`tests/test_init.py::test_a_project_name_outside_ascii_is_written_into_the_config_as_it_reads`,
+`tests/test_init.py::test_a_write_that_fails_midway_is_reported_as_an_error`
 
 #### Scenario: an empty repository
 
@@ -170,10 +174,11 @@ repository and all but `.git`, `node_modules`, `.venv` and `venv` outside one, a
 project is new: `low` when it finds a strong sign, `medium` when it finds only weak signs, `high` when it finds none.
 Strong signs are: an `AGENTS.md` with any text; `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.cursorrules`,
 `.windsurfrules`, `.clinerules` or `.github/copilot-instructions.md`; a `.claude`, `.cursor`, `.windsurf`, `.agents` or
-`.github/instructions` folder; a `.mdc` file; a folder named `adr` or `decisions` that holds Markdown; and any path
-the layout would write (`.keellay`, the constitution, a section). Weak signs are any other Markdown file except
-`README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` (names in any case). A tracked file deleted from disk
-is not a sign; if git cannot list the files, the CLI shall write nothing, report status `error` and exit with code 2.
+`.github/instructions` folder; a `.mdc` file; a folder named `adr` or `decisions` that holds Markdown; any path the
+layout would write (`.keellay`, the constitution, a section); and a `pre-commit` hook already there. Weak signs are
+any other Markdown file except `README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` (names in any case).
+A tracked file deleted from disk is not a sign; if git cannot list the files, or a folder or a file the CLI must
+look into cannot be read, the CLI shall write nothing, report status `error` and exit with code 2.
 The output of `init` at status `ok`, `needs_confirmation` and `not_implemented` carries `confidence` and `found`, the
 signs with their path, `strong` or `weak`, and what each one is.
 
@@ -187,7 +192,10 @@ Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,
 `tests/test_init.py::test_outside_git_a_strong_sign_is_found`,
 `tests/test_init.py::test_a_code_folder_named_decisions_is_no_sign`,
 `tests/test_init.py::test_a_tracked_agents_md_deleted_from_disk_is_no_sign`,
-`tests/test_init.py::test_git_that_cannot_list_the_files_stops_init_before_anything_is_written`
+`tests/test_init.py::test_git_that_cannot_list_the_files_stops_init_before_anything_is_written`,
+`tests/test_init.py::test_outside_git_a_folder_that_cannot_be_listed_stops_init_before_anything_is_written`,
+`tests/test_init.py::test_agents_md_the_disk_refuses_to_read_stops_init_before_anything_is_written`,
+`tests/test_init_hook.py::test_a_hook_already_there_is_a_strong_sign`
 
 #### Scenario: code from a generator
 

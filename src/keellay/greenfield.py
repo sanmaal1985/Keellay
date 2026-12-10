@@ -17,7 +17,7 @@ from string import Template
 
 from keellay import __version__
 from keellay.assessment import Assessment, AssessmentError, assess
-from keellay.paths import CONFIG_FILE, DEFAULT_SECTIONS, load_project, skills_folder
+from keellay.paths import CONFIG_FILE, DEFAULT_SECTIONS, default_prefix, load_project, skills_folder
 from keellay.roles.scaffold import MANIFEST_FILE, SUGGESTED_SKILLS, ScaffoldError, scaffold, wanted_roles
 
 AGENTS_FILE = "AGENTS.md"
@@ -96,6 +96,10 @@ def init(
         "date": datetime.date.today().isoformat(),
         "level": level,
         "skills": skills,
+        # JSON strings are TOML basic strings: `"`, `\` and characters outside ASCII come out escaped alike.
+        "skills_toml": json.dumps(skills),
+        "prefix_toml": json.dumps(default_prefix(root.name)),
+        "project_toml": json.dumps(root.name),
     }
     config_text = _render(templates, "config.toml", values)
     project = load_project(root, config_text, config_given=True)

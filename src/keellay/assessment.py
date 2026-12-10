@@ -147,8 +147,13 @@ def _files(root: Path, in_git: bool) -> list[str]:
             raise AssessmentError(f"git could not list the project's files: {listed.stderr.decode(errors='replace')}")
         return [path for path in listed.stdout.decode("utf-8", errors="replace").split("\0") if path]
     files = []
-    for folder, subfolders, names in os.walk(root):
+    for folder, subfolders, names in os.walk(root, onerror=_unreadable_folder):
         subfolders[:] = [name for name in subfolders if name not in _SKIPPED_OUTSIDE_GIT]
         base = Path(folder).relative_to(root).as_posix()
         files += [name if base == "." else f"{base}/{name}" for name in names]
     return files
+
+
+def _unreadable_folder(error: OSError) -> None:
+    """A folder that cannot be listed may hold a strong sign, so the project cannot be rated new without it."""
+    raise AssessmentError(f"{error.filename} cannot be listed ({error.strerror}). Nothing was written") from error
