@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from keellay import __version__
-from keellay.cli import EXIT_NOT_IMPLEMENTED, PLANNED, build_parser, main
+from keellay.cli import build_parser, main
 
 
 def run(capsys, *argv):
@@ -41,13 +41,6 @@ def test_output_is_ascii_with_escapes(capsys, monkeypatch, tmp_path):
     assert "ё" in json.loads(line)["root"]
 
 
-@pytest.mark.parametrize("command", sorted(PLANNED))
-def test_planned_commands_report_not_implemented(capsys, command):
-    code, out = run(capsys, command)
-    assert code == EXIT_NOT_IMPLEMENTED
-    assert out == {"command": command, "status": "not_implemented", "message": PLANNED[command]}
-
-
 def help_of(capsys, *words):
     with pytest.raises(SystemExit) as exit_info:
         main([*words, "--help"])
@@ -59,7 +52,7 @@ def test_top_level_help_says_what_commands_share(capsys):
     text = help_of(capsys)
     assert "one JSON object" in text
     assert listed(text, "JSON fields:") == {"command", "status"}
-    assert listed(text, "Exit codes:") == {"0", "1", "2", "3"}
+    assert listed(text, "Exit codes:") == {"0", "1", "2", "3", "4"}
     assert "keellay <command> --help" in " ".join(text.split())
 
 
@@ -138,7 +131,11 @@ RUNS: dict[tuple[str, ...], list[tuple[str, list[str]]]] = {
         ("scaffolded", ["roles", "upgrade"]),
         ("bad config", ["roles", "upgrade"]),
     ],
-    **{(name,): [("empty", [name])] for name in PLANNED},
+    ("init",): [
+        ("empty", ["init"]),
+        ("empty", ["init", "--skills", "../outside"]),
+        ("no sections", ["init"]),
+    ],
 }
 
 
@@ -186,6 +183,9 @@ def test_every_run_gives_the_status_its_state_expects(run_in):
     assert run_in("empty", ["check"])[0] == 1
     assert run_in("empty", ["roles", "upgrade"])[1].keys() >= {"message"}
     assert run_in("scaffolded", ["roles", "upgrade"])[1]["unchanged"]
+    assert run_in("empty", ["init"])[0] == 0
+    assert run_in("empty", ["init", "--skills", "../outside"])[1]["status"] == "error"
+    assert run_in("no sections", ["init"])[1]["status"] == "not_implemented"
 
 
 def leaf(description, fields=(), exits=()):

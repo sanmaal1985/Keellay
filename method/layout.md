@@ -36,8 +36,24 @@ docs/
   agents that can import a file load the constitution directly.
 - **One resolver.** Tools, checks and generated role files find sections only through `keellay paths`; nothing
   hardcodes a path.
-- **Brownfield.** `keellay init` detects existing sections and proposes, per section, to map it in place or move it
-  to the default. Nothing is written before the owner's yes.
+- **A new project.** `keellay init` lays this layout down from the templates in `templates/`: the config with the
+  level, the constitution, the section indexes and the PRD, the `AGENTS.md` line, the skeletons of the core role
+  skills, from level standard a CI workflow, and last a git `pre-commit` hook that runs `keellay check --staged`.
+  Agent wiring is planned.
+- **Is the project new?** Before it writes, `keellay init` looks through the files git does not ignore for signs that
+  work has already begun, with any agent or none, and rates its confidence. A strong sign rates it `low`: an
+  `AGENTS.md` with text, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`,
+  `.github/copilot-instructions.md`, a `.claude`, `.cursor`, `.windsurf`, `.agents` or `.github/instructions` folder,
+  a `.mdc` file, an `adr` or `decisions` folder that holds Markdown, a `pre-commit` hook, or a path this layout writes.
+  Any other Markdown but `README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` is a weak sign and rates it
+  `medium`; nothing rates it `high`. At `high` it lays the method down; at `medium` it writes nothing until the owner
+  confirms (`--confirmed`), and then leaves those files as they are; at `low` it writes nothing and leaves the project
+  to brownfield, or to the owner, who may remove what was found and start clean. It never deletes or changes what it
+  finds. Its limits: the agent folders are a closed list, so another agent's folder counts only through the Markdown
+  in it; and everything git does not ignore is looked through, so an untracked `node_modules` in a repository without
+  a `.gitignore` is too.
+- **Brownfield** (planned). `keellay init` for an existing project will analyse it and propose, per section, to map
+  it in place or move it to the default. Nothing is written before the owner's yes.
 - **Role settings** under `[roles]`: `skills`, the folder the role skills go to, relative to the root, set once when
   they are first scaffolded (`keellay roles scaffold --skills <path>` records it; `.agents/skills` is the folder
   several agents read); `prefix`, the start of each skill's name (`shop-architect`), by default the root folder's name

@@ -9,6 +9,11 @@ The contracts, the schema of a skill and what the CLI writes are in `contracts/R
 gives the method's folder (`method_dir`). This file is copied into a skill's `references/`, so it names the method's
 files rather than linking to them. The `keellay` CLI must be installed in the project's environment.
 
+After `keellay init`, steps 1 and 2 are done: `init` wrote `skills`, `prefix` and `project` under `[roles]` with its
+defaults and scaffolded the core roles, so start at step 3. Where the owner wants another `prefix` or `project`, do it
+before any project section is filled: set them under `[roles]`, remove the skill folders `init` wrote and
+`.keellay/manifest.json`, and run step 2.
+
 ## Steps
 
 1. **Settle the role settings with the owner.** Read `[roles]` in `.keellay/config.toml`. For each of `skills`,

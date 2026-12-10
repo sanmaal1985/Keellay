@@ -1,0 +1,9 @@
+# Keellay's settings for this project, so every agent and check reads the same level and the same places
+# (layout.md in the Keellay method; `keellay paths` shows what they resolve to).
+level = "$level"
+
+[roles]
+skills = $skills_toml
+# Set here so the skills' names stay the same when the folder is renamed or checked out under another name.
+prefix = $prefix_toml
+project = $project_toml

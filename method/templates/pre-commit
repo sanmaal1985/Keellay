@@ -1,0 +1,13 @@
+#!/bin/sh
+# Keellay's check of what is being committed, written by keellay init: it stops a commit whose artifacts break the
+# method's rules, so a mistake is caught before it reaches the history. Keellay's CLI must be on the PATH.
+if ! command -v keellay >/dev/null 2>&1; then
+  echo "pre-commit: keellay is not on the PATH, so the commit cannot be checked; install it and commit again." >&2
+  exit 1
+fi
+keellay check --staged
+code=$?
+if [ "$code" -ne 0 ]; then
+  echo "pre-commit: keellay check exited with $code; commit stopped." >&2
+fi
+exit "$code"

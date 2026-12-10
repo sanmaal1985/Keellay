@@ -1,0 +1,1 @@
+Before any work, read [docs/constitution.md](docs/constitution.md) and follow it. Keellay's CLI is `keellay`: start with `keellay --help`; every command prints one JSON object.

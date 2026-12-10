@@ -1,0 +1,32 @@
+# Keellay's checks on every pull request, written by keellay init: the check the pre-commit hook runs, plus the
+# branch and the commits of the work, so nothing reaches the base branch unchecked even where no hook ran.
+name: keellay
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: keellay check
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history, so the base branch is there for --base and the commits after it can be read.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      # Keellay at the version that wrote this file, so a new release changes nothing here until the project moves.
+      # The checkout of a pull request is detached, so the branch is given; the base and the branch come through the
+      # environment, since a branch name is the author's text and must not become shell code.
+      - name: Check
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: >-
+          uvx --from "git+https://github.com/sanmaal1985/Keellay@v$version" keellay check
+          --base "origin/$BASE_REF" --branch "$HEAD_REF"

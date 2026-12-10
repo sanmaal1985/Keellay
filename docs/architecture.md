@@ -101,8 +101,13 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
 
 ### Laying the keel: `keellay init`
 
-- **Greenfield.** An empty project gets the default layout, the constitution, the core roles and the checks for its
-  level. No configuration is needed up front.
+- **Greenfield.** A new project gets the default layout, the constitution, the skeletons of the core roles and the
+  checks for its level: a git `pre-commit` hook and, from level standard, a CI workflow pinned to the version of
+  Keellay that wrote it. No configuration is needed up front. First `init` looks for signs that work has already
+  begun, with any agent or none, and rates how sure it is that the project is new: sure, it lays the method down;
+  only other Markdown found, it asks for the owner's confirmation; an agent's setup, decision records or Keellay's
+  own paths found, it writes nothing and leaves the project to brownfield, or to the owner, who may start clean. It
+  never deletes or changes what it finds ([layout.md](../method/layout.md)).
 - **Brownfield.** An existing project is analysed first: its structure, agent instructions, existing skills,
   documents, ADRs, tasks, hooks and CI. Keellay detects what it can and asks only about the rest. The result is a
   report with a proposal for every artifact — keep, convert or archive — and for every section — map it in place or
@@ -184,7 +189,8 @@ mechanism holds where a reminder depends on the next session reading it.
 | Method: procedures | role generation: draft; brownfield analysis, delta merge, closing a change: planned |
 | CLI: `--version`, `info`, JSON output, the help of every command | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
-| CLI: `init` | in the interface, reports `not_implemented` |
+| CLI: `init` for a new project | built — [specs/init.md](specs/init.md) |
+| CLI: `init` for an existing project (brownfield) | planned; `init` reports `not_implemented` when it finds work already begun |
 | CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
 | CLI: delta merge | planned; command not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |
