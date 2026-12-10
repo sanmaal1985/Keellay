@@ -20,10 +20,16 @@ How the parts fit together and how a project runs on Keellay: [docs/architecture
 
 ## Status
 
-Early development: the method is written and the first commands are built; `init` is not, and nothing is published
-yet. The full table is in [docs/architecture.md](docs/architecture.md#status).
+Early development: the method is written and the first commands are built, `init` for a new project among them;
+nothing is published on PyPI yet. The full table is in [docs/architecture.md](docs/architecture.md#status).
 
 What works today:
+
+- **`keellay init`** — lays the method into a new project: the layout, the constitution, the skeletons of the core
+  role skills, a git `pre-commit` hook and, from level standard, a CI workflow. It first looks for signs that work
+  has already begun, with any agent or none: it asks for the owner's confirmation when it finds only other Markdown,
+  and leaves a project with an agent's setup or decision records alone, since `init` for an existing project is not
+  built yet.
 
 - **The method** — contracts for the four core roles (product owner, architect, developer, manager); formats for the
   constitution, PRD, ideas, changes, specs, deltas, fixes, ADRs and lessons; three levels and three change paths; the
@@ -38,8 +44,24 @@ What works today:
 - **`keellay paths`** and **`keellay info`** — where a project's artifacts live and how it numbers them, and the
   version and where the method files are.
 
-Not yet: `keellay init` for empty and existing projects, wiring for Claude Code and agents that read `AGENTS.md`,
-and a release on PyPI.
+Not yet: `keellay init` for existing projects, wiring for Claude Code and agents that read `AGENTS.md`, and a release
+on PyPI.
+
+## Start a new project
+
+Requires [uv](https://docs.astral.sh/uv/) and git. Install the CLI from its release tag on GitHub, then run `init` in
+the new repository:
+
+```
+uv tool install git+https://github.com/sanmaal1985/Keellay@v0.1.0
+git init shop && cd shop
+keellay init                # --level light | standard | strict, standard by default
+```
+
+`init` prints one JSON object; its `next` field says what to do next: an agent fills the role skills by the
+[role generation procedure](method/procedures/role-generation.md), then `keellay check` passes and the first commit
+goes through the hook. The CI workflow `init` writes installs Keellay at the same tag, so the tag `v0.1.0` must exist
+on GitHub for it to run.
 
 ## Repository layout
 

@@ -152,21 +152,19 @@ footer .links a:last-child{margin-right:0}
       </div>
       <div class="term" role="figure" aria-label="Example keellay commands and their JSON output">
         <div class="term-bar"><i></i><i></i><i></i><span>one JSON object per command</span></div>
-<pre><span class="p">$</span> uv run keellay roles scaffold --skills .agents/skills
-<span class="o">{"command": "roles scaffold", "status": "ok",
- "skills": [".agents/skills/shop-product-owner",
-            ".agents/skills/shop-architect",
-            ".agents/skills/shop-developer",
-            ".agents/skills/shop-manager"]}</span>
+<pre><span class="p">$</span> keellay init
+<span class="o">{"command": "init", "status": "ok",
+ "confidence": "high", "found": [], "level": "standard",
+ "files": [".git/hooks/pre-commit", ".github/workflows/keellay.yml",
+           ".keellay/config.toml", …, "AGENTS.md", "docs/constitution.md",
+           …, ".agents/skills/shop-architect", …],
+ "next": "fill the role skills in .agents/skills by the role generation procedure, …"}</span>
 
-<span class="p">$</span> uv run keellay check
+<span class="p">$</span> keellay check
 <span class="o">{"command": "check", "status": "failed",
  "findings": [{"check": "roles", "severity": "error",
    "file": ".agents/skills/shop-architect/SKILL.md", "line": 92,
-   "message": "shop-architect: the section System map still holds its fill marker; …"}, …]}</span>
-
-<span class="p">$</span> uv run keellay init
-<span class="o">{"command": "init", "status": "not_implemented", "message": "…"}</span></pre>
+   "message": "shop-architect: the section System map still holds its fill marker; …"}, …]}</span></pre>
       </div>
     </div>
   </div>
@@ -186,7 +184,7 @@ footer .links a:last-child{margin-right:0}
 
   <section class="wrap block" id="today">
     <h2 class="title">What works today</h2>
-    <p class="sub">Keellay is in early development: the method is written and the first commands are built, but <code>init</code> is not, and nothing is published yet. Full status: <a href="https://github.com/sanmaal1985/Keellay/blob/main/docs/architecture.md#status">architecture</a>.</p>
+    <p class="sub">Keellay is in early development: the method is written and the first commands are built, <code>init</code> for a new project among them; nothing is published on PyPI yet. Full status: <a href="https://github.com/sanmaal1985/Keellay/blob/main/docs/architecture.md#status">architecture</a>.</p>
     <div class="cards c3">
       <div class="card">
         <span class="tag" style="color:#B9401A">built</span>
@@ -202,6 +200,7 @@ footer .links a:last-child{margin-right:0}
         <span class="tag" style="color:#B9401A">built</span>
         <h3>The CLI</h3>
         <ul>
+          <li><code>keellay init</code> lays the method into a new project — layout, constitution, role skeletons, a git hook and CI — and leaves a project where work has already begun alone</li>
           <li><code>keellay roles scaffold</code> writes a project's role skills from the contracts for an agent to fill</li>
           <li><code>keellay roles upgrade</code> brings them to the current contracts, keeping what the project filled in</li>
           <li><code>keellay check</code> checks artifacts, links, the rules inside them, the branch, fix commits, edits of accepted ADRs and the role skills, for git hooks and CI</li>
@@ -212,7 +211,7 @@ footer .links a:last-child{margin-right:0}
         <span class="tag" style="color:#E8572A">not yet</span>
         <h3>Next</h3>
         <ul>
-          <li><code>keellay init</code> for empty and existing projects</li>
+          <li><code>keellay init</code> for existing projects</li>
           <li>Wiring for Claude Code and agents that read <code>AGENTS.md</code></li>
           <li>A release on PyPI</li>
         </ul>

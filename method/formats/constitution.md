@@ -71,8 +71,8 @@ releases, store listings, pushes to protected branches. Agents bring options wit
 ## Wiring
 
 Agents that can import a file load the constitution directly, so it does not depend on the agent following the link
-(Claude Code: `@docs/constitution.md` next to `@AGENTS.md` in `CLAUDE.md`). Wiring for each agent is set up by
-`keellay init` (planned).
+(Claude Code: `@docs/constitution.md` next to `@AGENTS.md` in `CLAUDE.md`). `keellay init` writes the constitution
+and the `AGENTS.md` line in a new project; the wiring for each agent is planned.
 
 ## Checked by
 
