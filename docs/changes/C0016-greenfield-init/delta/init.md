@@ -9,14 +9,17 @@ prefix: init
 
 The `keellay init` command for a new project: it lays down the layout of `method/layout.md` for the chosen level, the
 constitution and the line of `AGENTS.md` that points to it, the skeletons of the four core roles, a git hook that runs
-`keellay check` and, from level standard, a CI workflow that runs the same checks. It asks nothing up front. A project
-that already has any of these files is brownfield, which `init` does not lay down yet (REQ-cli-005).
+`keellay check` and, from level standard, a CI workflow that runs the same checks. It asks nothing up front. Before it
+writes, it looks for signs that work in the project has already begun, with agents or without, and rates how sure it
+is that the project is new: it lays the method down when it is sure, asks for the owner's confirmation when it finds
+only weak signs, and leaves a project with strong signs to brownfield, which it does not lay down yet (REQ-cli-005).
+`init` never deletes or changes what it finds.
 
 ## ADDED
 
 ### REQ-init-001: The layout for the level
 
-When `keellay init` runs in a project that has none of the files it would write, the CLI shall write
+When `keellay init` runs in a project rated `high`, or `medium` with `--confirmed`, the CLI shall write
 `.keellay/config.toml` with the level, the sections of `method/layout.md` with their indexes, the constitution, the
 `AGENTS.md` line, the core role skeletons, the git hook and, at levels standard and strict, the CI workflow; report
 status `ok` with the files written; and exit with code 0. At level light it shall leave out the `specs` section and
@@ -59,21 +62,21 @@ Verified by: `tests/test_init.py::test_check_after_init_finds_only_the_fill_mark
 ### REQ-init-003: Constitution and the AGENTS.md line
 
 The CLI shall write the constitution with the four sections of `method/formats/constitution.md`, the three rules every
-role follows under Rules and the name of the project root folder as the project's name, and shall add the line of
-that format that links to the constitution and names the CLI to `AGENTS.md`, creating `AGENTS.md` when there is none
-and keeping its other text when there is one.
+role follows under Rules and the name of the project root folder, as a quoted string in front matter, as the
+project's name, and shall write to `AGENTS.md` the line of that format that links to the constitution and names the
+CLI, creating `AGENTS.md` when there is none; an `AGENTS.md` with any text is a strong sign (REQ-init-009), so the only
+one `init` writes to is empty.
 
 Verified by: `tests/test_init.py::test_constitution_has_its_sections_the_three_rules_and_the_project_name`,
-`tests/test_init.py::test_agents_md_already_there_keeps_its_own_text`,
+`tests/test_init.py::test_a_project_name_yaml_would_read_as_another_type_is_quoted`,
 `tests/test_init.py::test_empty_agents_md_gets_the_line`,
-`tests/test_init.py::test_agents_md_that_already_has_the_line_gets_it_once`,
-`tests/test_init.py::test_agents_md_not_utf8_stops_init_before_anything_is_written`
+`tests/test_init.py::test_agents_md_that_cannot_be_read_stops_init_before_anything_is_written`
 
-#### Scenario: AGENTS.md already there
+#### Scenario: empty AGENTS.md
 
-- GIVEN an empty git repository with an `AGENTS.md` that holds one line of its own
+- GIVEN an empty git repository with an empty `AGENTS.md`
 - WHEN `keellay init` runs
-- THEN `AGENTS.md` holds its own line and the line that links to `docs/constitution.md`
+- THEN `AGENTS.md` holds the line that links to `docs/constitution.md`
 - AND the output has `"status": "ok"`
 
 ### REQ-init-004: Core role skeletons
@@ -141,3 +144,57 @@ Verified by: `tests/test_init.py::test_init_names_the_next_step`
 
 - WHEN `keellay init` runs in an empty git repository
 - THEN the output has a `next` field that names the role generation procedure and the skills folder
+
+### REQ-init-009: Signs of work already begun
+
+Before it writes anything, the CLI shall look through the project's files, those git does not ignore in a git
+repository and all but `.git`, `node_modules`, `.venv` and `venv` outside one, and rate its confidence that the
+project is new: `low` when it finds a strong sign, `medium` when it finds only weak signs, `high` when it finds none.
+Strong signs are: an `AGENTS.md` with any text; `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.cursorrules`,
+`.windsurfrules`, `.clinerules` or `.github/copilot-instructions.md`; a `.claude`, `.cursor`, `.windsurf`, `.agents` or
+`.github/instructions` folder; a `.mdc` file; a folder named `adr` or `decisions`; and any path the layout would write
+(`.keellay`, the constitution, a section). Weak signs are any other Markdown file except `README.md`, `CHANGELOG.md`,
+`LICENSE.md` and `CONTRIBUTING.md` (names in any case). Every output of `init` carries `confidence` and `found`, the
+signs with their path, `strong` or `weak`, and what each one is.
+
+Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,
+`tests/test_init.py::test_each_strong_sign_rates_the_project_low`,
+`tests/test_init.py::test_other_markdown_rates_the_project_medium`,
+`tests/test_init.py::test_code_and_readme_alone_keep_the_project_high`,
+`tests/test_init.py::test_files_git_ignores_are_not_signs`
+
+#### Scenario: code from a generator
+
+- GIVEN a git repository with `README.md`, `pubspec.yaml` and `lib/main.dart`
+- WHEN `keellay init` runs
+- THEN the output has `"confidence": "high"` and `"status": "ok"`
+
+#### Scenario: another agent's setup
+
+- GIVEN a git repository with `CLAUDE.md` and `.claude/skills/`
+- WHEN `keellay init` runs
+- THEN the output has `"confidence": "low"` and `found` names `CLAUDE.md` and `.claude` as strong signs
+
+### REQ-init-010: Confirmation when only weak signs are found
+
+When the confidence is `medium`, the CLI shall write nothing, report status `needs_confirmation` with the signs found
+and a message that the owner decides whether to lay the method down next to them, and exit with code 4; when
+`--confirmed` is given, it shall lay the method down as at `high`, leaving the files it found as they are. At `low`,
+`--confirmed` changes nothing.
+
+Verified by: `tests/test_init.py::test_weak_signs_ask_for_confirmation_and_nothing_is_written`,
+`tests/test_init.py::test_confirmed_lays_down_next_to_weak_signs`,
+`tests/test_init.py::test_confirmed_does_not_pass_a_strong_sign`
+
+#### Scenario: notes in docs
+
+- GIVEN a git repository with `docs/notes.md`
+- WHEN `keellay init` runs
+- THEN the output has `"status": "needs_confirmation"` and `found` names `docs/notes.md` as weak
+- AND no file is written, and the exit code is 4
+
+#### Scenario: confirmed
+
+- GIVEN a git repository with `docs/notes.md`
+- WHEN `keellay init --confirmed` runs
+- THEN the output has `"status": "ok"` and `docs/notes.md` is unchanged
