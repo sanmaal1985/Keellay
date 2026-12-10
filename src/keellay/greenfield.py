@@ -7,7 +7,6 @@ project as it was, and nothing `init` finds is ever deleted or changed.
 """
 
 import datetime
-import json
 import re
 import stat
 import subprocess
@@ -92,14 +91,13 @@ def init(
     values = {
         "project": root.name,
         # Quoted always: a name like `true`, `123` or `Shop #2` would otherwise be read back as another value.
-        "project_yaml": json.dumps(root.name),
+        "project_yaml": _quoted(root.name),
         "date": datetime.date.today().isoformat(),
         "level": level,
         "skills": skills,
-        # JSON strings are TOML basic strings: `"`, `\` and characters outside ASCII come out escaped alike.
-        "skills_toml": json.dumps(skills),
-        "prefix_toml": json.dumps(default_prefix(root.name)),
-        "project_toml": json.dumps(root.name),
+        "skills_toml": _quoted(skills),
+        "prefix_toml": _quoted(default_prefix(root.name)),
+        "project_toml": _quoted(root.name),
     }
     config_text = _render(templates, "config.toml", values)
     project = load_project(root, config_text, config_given=True)
@@ -189,6 +187,24 @@ def _layout_paths(level: str, skill_folders: list[str]) -> list[str]:
         *skill_folders,
         *([WORKFLOW] if level in _WORKFLOW_LEVELS else []),
     ]
+
+
+def _quoted(value: str) -> str:
+    """`value` as a double-quoted string that reads back the same both as a TOML basic string and in YAML.
+
+    Not `json.dumps`: it writes a character outside the BMP as a surrogate pair, which TOML rejects and YAML reads as
+    two characters. Only `"`, `\\` and the control characters (C0, DEL, C1; YAML needs the last escaped) are escaped,
+    as `\\uXXXX`, which both read; everything else is written as it is, in UTF-8.
+    """
+    escaped = []
+    for char in value:
+        if char in '"\\':
+            escaped.append("\\" + char)
+        elif ord(char) < 0x20 or 0x7F <= ord(char) <= 0x9F:
+            escaped.append(f"\\u{ord(char):04X}")
+        else:
+            escaped.append(char)
+    return '"' + "".join(escaped) + '"'
 
 
 def _render(templates: Path, name: str, values: dict[str, str]) -> str:

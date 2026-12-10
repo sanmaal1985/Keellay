@@ -28,6 +28,7 @@ Verified by: `tests/test_init.py::test_init_lays_down_the_layout_for_standard`,
 `tests/test_init.py::test_init_at_level_light_leaves_out_the_specs`,
 `tests/test_init.py::test_a_project_renamed_after_init_keeps_its_skill_names`,
 `tests/test_init.py::test_a_project_name_outside_ascii_is_written_into_the_config_as_it_reads`,
+`tests/test_init.py::test_a_project_name_outside_the_bmp_is_written_into_the_config_as_it_reads`,
 `tests/test_init.py::test_a_write_that_fails_midway_is_reported_as_an_error`
 
 #### Scenario: an empty repository

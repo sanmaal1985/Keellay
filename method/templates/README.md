@@ -4,8 +4,9 @@ What `keellay init` lays down in a new project, one file per file it writes. Eac
 [formats/](../formats/); `$project`, `$date`, `$level` and `$skills` stand for the project's name (its root folder's
 name), the day `init` runs, the level and the folder of the role skills, `$project_yaml` for the name as front
 matter holds it, always quoted, and `$skills_toml`, `$prefix_toml` and `$project_toml` for the skills folder, the
-skills' name prefix (the name in lowercase words joined by hyphens) and the name as quoted TOML strings. The role skills themselves are not here: `init` writes them from the
-[contracts](../contracts/) as `keellay roles scaffold` does.
+skills' name prefix (the name in lowercase words joined by hyphens) and the name as quoted TOML strings. The role
+skills themselves are not here: `init` writes them from the [contracts](../contracts/) as `keellay roles scaffold`
+does.
 
 | Template | Laid down as | Level |
 |---|---|---|

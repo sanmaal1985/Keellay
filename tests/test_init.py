@@ -3,12 +3,14 @@
 import json
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
 import yaml
 
 from keellay.cli import EXIT_CONFIG_ERROR, EXIT_NEEDS_CONFIRMATION, EXIT_NOT_IMPLEMENTED, main
+from keellay.greenfield import _quoted
 
 SECTION_INDEXES = ["docs/product", "docs/specs", "docs/changes", "docs/adr", "docs/lessons"]
 CORE_ROLES = ["product-owner", "architect", "developer", "manager"]
@@ -93,6 +95,45 @@ def test_a_project_name_outside_ascii_is_written_into_the_config_as_it_reads(cap
     capsys.readouterr()
     _, paths = run(capsys, "paths")
     assert paths["roles"] == {**paths["roles"], "prefix": "", "project": "Магазин Ё"}
+
+
+def test_a_project_name_outside_the_bmp_is_written_into_the_config_as_it_reads(capsys, tmp_path, monkeypatch):
+    # JSON would write the emoji as a surrogate pair, which TOML rejects, and init would stop on its own config.
+    root = tmp_path / "shop\U0001f600"
+    root.mkdir()
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    monkeypatch.chdir(root)
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    _, paths = run(capsys, "paths")
+    assert paths["roles"]["project"] == "shop\U0001f600"
+    assert paths["roles"]["prefix"] == "shop"
+    text = (root / "docs" / "constitution.md").read_text(encoding="utf-8")
+    assert yaml.load(text.split("---")[1], Loader=yaml.BaseLoader)["project"] == "shop\U0001f600"
+    main(["check"])
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert all(finding["check"] == "roles" and "fill marker" in finding["message"] for finding in findings), findings
+
+
+QUOTED = [
+    "",
+    "Shop #2",
+    "it's",
+    'say "hi"',
+    "back\\slash",
+    "tab\there",
+    "del\x7f",
+    "c1\x85",
+    "Магазин",
+    "shop\U0001f600",
+]
+
+
+@pytest.mark.parametrize("value", QUOTED)
+def test_a_quoted_value_reads_back_the_same_from_toml_and_yaml(value):
+    assert tomllib.loads(f"key = {_quoted(value)}\n")["key"] == value
+    assert yaml.load(f"key: {_quoted(value)}\n", Loader=yaml.BaseLoader)["key"] == value
 
 
 def test_constitution_has_its_sections_the_three_rules_and_the_project_name(capsys, project):
