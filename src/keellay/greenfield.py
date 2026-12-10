@@ -1,17 +1,18 @@
 """`keellay init` in a new project: lay down the method's default layout from the templates in `method/templates/`.
 
-Everything is checked before the first file is written, so a refusal leaves the project as it was. A project that
-already has any of these files is brownfield, which is not built yet; `AGENTS.md` is the project's own and only gets
-its line.
+First it assesses the project (`assessment.py`): it lays the method down when it is sure the project is new, asks for
+the owner's confirmation when it finds only weak signs of work already begun, and leaves a project with strong signs
+to brownfield, which is not built yet. Everything is checked before the first file is written, so a refusal leaves the
+project as it was, and nothing `init` finds is ever deleted or changed.
 """
 
 import datetime
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
+from keellay.assessment import Assessment, AssessmentError, assess
 from keellay.paths import CONFIG_FILE, DEFAULT_SECTIONS, load_project, skills_folder
 from keellay.roles.scaffold import MANIFEST_FILE, SUGGESTED_SKILLS, ScaffoldError, scaffold, wanted_roles
 
@@ -31,7 +32,6 @@ _SECTION_FILES = {
     "adr": ("README.md",),
     "lessons": ("README.md",),
 }
-_PLAIN_NAME = re.compile(r"^[\w][\w .-]*$")
 
 
 class InitError(Exception):
@@ -39,25 +39,43 @@ class InitError(Exception):
 
 
 class ExistingProject(Exception):
-    """The project already has files `init` would write: it is brownfield, which `init` does not lay down yet."""
+    """A strong sign that work has already begun: the project is brownfield, which `init` does not lay down yet."""
 
-    def __init__(self, paths: list[str]) -> None:
+    def __init__(self, assessment: Assessment) -> None:
+        strong = [sign.path for sign in assessment.found if sign.strength == "strong"]
         super().__init__(
-            f"this project already has {', '.join(paths)}; keellay init for an existing project, which proposes to "
-            "keep, convert or move what is there, is not built yet. Nothing was written"
+            f"work in this project has already begun: {', '.join(strong)}. keellay init for an existing project, "
+            "which proposes to keep, convert or move what is there, is not built yet. If the owner wants to start "
+            "clean instead, remove what was found, with the owner's yes, and run keellay init again. Nothing was "
+            "written"
         )
-        self.paths = paths
+        self.assessment = assessment
+
+
+class NeedsConfirmation(Exception):
+    """Only weak signs: the owner decides whether the method is laid down next to them."""
+
+    def __init__(self, assessment: Assessment) -> None:
+        super().__init__(
+            f"this project has files that may be notes or an agent's instructions: "
+            f"{', '.join(sign.path for sign in assessment.found)}. Ask the owner whether to lay the method down next "
+            "to them, which leaves them as they are; on a yes run keellay init --confirmed. Nothing was written"
+        )
+        self.assessment = assessment
 
 
 @dataclass(frozen=True)
 class Laid:
-    """What `init` wrote, and the folder of the role skills the next step fills."""
+    """What `init` wrote, the folder of the role skills the next step fills, and the assessment it went on."""
 
     files: list[str]
     skills: str
+    assessment: Assessment
 
 
-def init(root: Path, method: Path, level: str, skills_arg: str | None) -> Laid:
+def init(
+    root: Path, method: Path, level: str, skills_arg: str | None, confirmed: bool = False, in_git: bool = True
+) -> Laid:
     """Lay the method into the project at `root` and return what was written."""
     skills = skills_folder(skills_arg) if skills_arg is not None else SUGGESTED_SKILLS
     if skills is None:
@@ -65,7 +83,8 @@ def init(root: Path, method: Path, level: str, skills_arg: str | None) -> Laid:
     templates = method / TEMPLATES
     values = {
         "project": root.name,
-        "project_yaml": _yaml_scalar(root.name),
+        # Quoted always: a name like `true`, `123` or `Shop #2` would otherwise be read back as another value.
+        "project_yaml": json.dumps(root.name),
         "date": datetime.date.today().isoformat(),
         "level": level,
         "skills": skills,
@@ -74,10 +93,17 @@ def init(root: Path, method: Path, level: str, skills_arg: str | None) -> Laid:
     project = load_project(root, config_text, config_given=True)
     skill_folders = [f"{skills}/{item.name(project.roles.prefix)}" for item in wanted_roles([])]
 
-    existing = _existing(root, level, skill_folders)
-    if existing:
-        raise ExistingProject(existing)
-    agents_text = _agents_text(root, (templates / "agents-line.txt").read_text(encoding="utf-8"))
+    try:
+        assessment = assess(root, in_git, _layout_paths(level, skill_folders))
+    except AssessmentError as error:
+        raise InitError(str(error)) from error
+    if assessment.confidence == "low":
+        raise ExistingProject(assessment)
+    if assessment.confidence == "medium" and not confirmed:
+        raise NeedsConfirmation(assessment)
+    agents = root / AGENTS_FILE
+    if agents.exists() and not agents.is_file():
+        raise InitError(f"{AGENTS_FILE} is there but is not a file; init writes its line into it. Nothing was written")
 
     contents = {target: _render(templates, template, values) for target, template in _planned_files(level).items()}
     try:
@@ -92,9 +118,10 @@ def init(root: Path, method: Path, level: str, skills_arg: str | None) -> Laid:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
         files.append(target)
-    (root / AGENTS_FILE).write_text(agents_text, encoding="utf-8", newline="")
+    # An AGENTS.md with text is a strong sign, so the one here is missing or empty and gets the line alone.
+    (root / AGENTS_FILE).write_bytes((templates / "agents-line.txt").read_bytes())
     files.append(AGENTS_FILE)
-    return Laid(files=sorted(files) + written_skills, skills=skills)
+    return Laid(files=sorted(files) + written_skills, skills=skills, assessment=assessment)
 
 
 def _planned_files(level: str) -> dict[str, str]:
@@ -106,47 +133,18 @@ def _planned_files(level: str) -> dict[str, str]:
     return planned
 
 
-def _existing(root: Path, level: str, skill_folders: list[str]) -> list[str]:
-    """What `init` would write that is already there: the config folder, the constitution, a section, a skill.
+def _layout_paths(level: str, skill_folders: list[str]) -> list[str]:
+    """What `init` writes into: the config folder, the constitution, the sections of the level and the skills.
 
-    Each file `init` writes from a template lies in one of these, so naming the folder names the file too.
+    Each file `init` writes from a template lies in one of these, so a path already there names the file too.
     """
-    candidates = [
+    return [
         CONFIG_FILE.parent.as_posix(),
         DEFAULT_SECTIONS["constitution"],
         *(DEFAULT_SECTIONS[section] for section in _SECTIONS_BY_LEVEL[level]),
         *skill_folders,
     ]
-    return [path for path in candidates if (root / path).exists()]
-
-
-def _agents_text(root: Path, line: str) -> str:
-    """`AGENTS.md` with Keellay's line added, or the line alone when there is no `AGENTS.md`."""
-    path = root / AGENTS_FILE
-    if not path.exists():
-        return line
-    try:
-        text = path.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise InitError(
-            f"{AGENTS_FILE} cannot be read as UTF-8 ({error}); Keellay adds one line to it and edits nothing else. "
-            "Save it as UTF-8 and run keellay init again. Nothing was written"
-        ) from error
-    if not text.strip():
-        return line
-    if line.strip() in text:
-        return text
-    # The project's own text and its line endings stay as they are; the line goes after it, set off by a blank line.
-    newline = "\r\n" if "\r\n" in text else "\n"
-    if not text.endswith(("\n", "\r")):
-        text += newline
-    return text + newline + line.replace("\n", newline)
 
 
 def _render(templates: Path, name: str, values: dict[str, str]) -> str:
     return Template((templates / name).read_text(encoding="utf-8")).substitute(values)
-
-
-def _yaml_scalar(name: str) -> str:
-    # A folder name like `My Shop` is a plain YAML scalar; one with `:` or `#` is written as a quoted string.
-    return name if _PLAIN_NAME.match(name) else json.dumps(name)

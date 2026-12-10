@@ -70,7 +70,8 @@ one `init` writes to is empty.
 Verified by: `tests/test_init.py::test_constitution_has_its_sections_the_three_rules_and_the_project_name`,
 `tests/test_init.py::test_a_project_name_yaml_would_read_as_another_type_is_quoted`,
 `tests/test_init.py::test_empty_agents_md_gets_the_line`,
-`tests/test_init.py::test_agents_md_that_cannot_be_read_stops_init_before_anything_is_written`
+`tests/test_init.py::test_agents_md_that_cannot_be_read_stops_init_before_anything_is_written`,
+`tests/test_init.py::test_agents_md_that_is_a_folder_stops_init_before_anything_is_written`
 
 #### Scenario: empty AGENTS.md
 
@@ -154,14 +155,18 @@ Strong signs are: an `AGENTS.md` with any text; `CLAUDE.md`, `CLAUDE.local.md`, 
 `.windsurfrules`, `.clinerules` or `.github/copilot-instructions.md`; a `.claude`, `.cursor`, `.windsurf`, `.agents` or
 `.github/instructions` folder; a `.mdc` file; a folder named `adr` or `decisions`; and any path the layout would write
 (`.keellay`, the constitution, a section). Weak signs are any other Markdown file except `README.md`, `CHANGELOG.md`,
-`LICENSE.md` and `CONTRIBUTING.md` (names in any case). Every output of `init` carries `confidence` and `found`, the
-signs with their path, `strong` or `weak`, and what each one is.
+`LICENSE.md` and `CONTRIBUTING.md` (names in any case). The output of `init` at status `ok`, `needs_confirmation` and
+`not_implemented` carries `confidence` and `found`, the signs with their path, `strong` or `weak`, and what each one
+is.
 
 Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,
 `tests/test_init.py::test_each_strong_sign_rates_the_project_low`,
 `tests/test_init.py::test_other_markdown_rates_the_project_medium`,
 `tests/test_init.py::test_code_and_readme_alone_keep_the_project_high`,
-`tests/test_init.py::test_files_git_ignores_are_not_signs`
+`tests/test_init.py::test_files_git_ignores_are_not_signs`,
+`tests/test_init.py::test_an_empty_folder_of_the_layout_is_a_strong_sign`,
+`tests/test_init.py::test_outside_git_other_projects_files_are_not_signs`,
+`tests/test_init.py::test_outside_git_a_strong_sign_is_found`
 
 #### Scenario: code from a generator
 

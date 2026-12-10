@@ -6,8 +6,7 @@ import subprocess
 import pytest
 import yaml
 
-from keellay.cli import EXIT_CONFIG_ERROR, EXIT_NOT_IMPLEMENTED, main
-from keellay.method_files import method_dir
+from keellay.cli import EXIT_CONFIG_ERROR, EXIT_NEEDS_CONFIRMATION, EXIT_NOT_IMPLEMENTED, main
 
 SECTION_INDEXES = ["docs/product", "docs/specs", "docs/changes", "docs/adr", "docs/lessons"]
 CORE_ROLES = ["product-owner", "architect", "developer", "manager"]
@@ -81,52 +80,42 @@ def test_constitution_has_its_sections_the_three_rules_and_the_project_name(caps
     assert "end of the message" in rules
 
 
-def test_a_project_name_yaml_would_cut_is_quoted_in_front_matter(capsys, tmp_path, monkeypatch):
-    # Unquoted, ` #` starts a YAML comment and the name would end at `Shop`; a `:` would too, but Windows refuses it.
-    root = tmp_path / "Shop #2"
+@pytest.mark.parametrize("name", ["Shop #2", "true", "123", "2026-01-01", "null"])
+def test_a_project_name_yaml_would_read_as_another_type_is_quoted(capsys, tmp_path, monkeypatch, name):
+    # Unquoted, ` #` would start a comment and `true`, `123`, a date or `null` would be read as another value.
+    root = tmp_path / name
     root.mkdir()
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     monkeypatch.chdir(root)
     assert main(["init"]) == 0
     for path, key in (("docs/constitution.md", "project"), ("docs/product/prd.md", "product")):
         text = (root / path).read_text(encoding="utf-8")
-        assert yaml.safe_load(text.split("---")[1])[key] == "Shop #2"
-
-
-def test_agents_md_already_there_keeps_its_own_text(capsys, project):
-    (project / "AGENTS.md").write_bytes(b"Run the tests with make test.\r\n")
-    code, _ = run(capsys, "init")
-    assert code == 0
-    text = (project / "AGENTS.md").read_bytes().decode("utf-8")
-    assert text.startswith("Run the tests with make test.\r\n")
-    assert AGENTS_LINE in text
-    assert "\n" not in text.replace("\r\n", "")
+        assert yaml.safe_load(text.split("---")[1])[key] == name, path
 
 
 def test_empty_agents_md_gets_the_line(capsys, project):
-    (project / "AGENTS.md").write_text("", encoding="utf-8")
-    assert main(["init"]) == 0
+    (project / "AGENTS.md").write_text("  \n", encoding="utf-8")
+    code, out = run(capsys, "init")
+    assert code == 0
+    assert out["confidence"] == "high"
     assert (project / "AGENTS.md").read_text(encoding="utf-8").startswith(AGENTS_LINE)
 
 
-def test_agents_md_that_already_has_the_line_gets_it_once(capsys, project, method_line):
-    text = "Own text.\n\n" + method_line
-    (project / "AGENTS.md").write_text(text, encoding="utf-8")
-    assert main(["init"]) == 0
-    assert (project / "AGENTS.md").read_text(encoding="utf-8") == text
-
-
-@pytest.fixture
-def method_line():
-    return (method_dir()[0] / "templates" / "agents-line.txt").read_text(encoding="utf-8")
-
-
-def test_agents_md_not_utf8_stops_init_before_anything_is_written(capsys, project):
+def test_agents_md_that_cannot_be_read_stops_init_before_anything_is_written(capsys, project):
     (project / "AGENTS.md").write_bytes(b"caf\xe9\n")
     code, out = run(capsys, "init")
     assert code == EXIT_CONFIG_ERROR
     assert out["status"] == "error"
     assert "AGENTS.md" in out["message"] and "UTF-8" in out["message"]
+    assert all_files(project) == ["AGENTS.md"]
+
+
+def test_agents_md_that_is_a_folder_stops_init_before_anything_is_written(capsys, project):
+    (project / "AGENTS.md").mkdir()
+    code, out = run(capsys, "init")
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert "AGENTS.md" in out["message"] and "not a file" in out["message"]
     assert all_files(project) == ["AGENTS.md"]
 
 
@@ -164,25 +153,141 @@ def test_a_folder_name_with_no_letters_or_digits_gives_skills_with_no_prefix(cap
     assert (root / ".agents" / "skills" / "architect" / "SKILL.md").is_file()
 
 
-@pytest.mark.parametrize(
-    "existing",
-    [".keellay", "docs/constitution.md", *SECTION_INDEXES, ".agents/skills/shop-architect"],
-)
-def test_an_existing_project_reports_not_implemented_and_nothing_is_written(capsys, project, existing):
-    path = project / existing
-    if existing.endswith(".md"):
-        path.parent.mkdir(parents=True)
-        path.write_text("# Ours\n", encoding="utf-8")
-    else:
-        path.mkdir(parents=True)
-    before = all_files(project)
-    assert before, "the project must hold the path before init runs"
+def put(root, path, text="Notes.\n"):
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def test_an_empty_project_is_rated_high(capsys, project):
     code, out = run(capsys, "init")
+    assert code == 0
+    assert out["confidence"] == "high"
+    assert out["found"] == []
+
+
+def test_code_and_readme_alone_keep_the_project_high(capsys, project):
+    for path in ("README.md", "pubspec.yaml", "lib/main.dart", "CHANGELOG.md", "docs/LICENSE.md"):
+        put(project, path)
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    assert out["confidence"] == "high"
+
+
+# Each strong sign with the path `found` names for it.
+STRONG_SIGNS = [
+    ("AGENTS.md", "AGENTS.md"),
+    ("CLAUDE.md", "CLAUDE.md"),
+    ("app/CLAUDE.local.md", "app/CLAUDE.local.md"),
+    ("GEMINI.md", "GEMINI.md"),
+    (".cursorrules", ".cursorrules"),
+    (".windsurfrules", ".windsurfrules"),
+    (".clinerules", ".clinerules"),
+    (".github/copilot-instructions.md", ".github/copilot-instructions.md"),
+    (".claude/skills/review/SKILL.md", ".claude"),
+    (".cursor/rules/style.mdc", ".cursor"),
+    (".windsurf/rules/style.md", ".windsurf"),
+    (".agents/skills/review/SKILL.md", ".agents"),
+    (".github/instructions/style.instructions.md", ".github/instructions"),
+    ("rules/style.mdc", "rules/style.mdc"),
+    ("doc/adr/0001-use-flutter.md", "doc/adr"),
+    ("docs/Decisions/use-flutter.md", "docs/Decisions"),
+    (".keellay/config.toml", ".keellay"),
+    ("docs/constitution.md", "docs/constitution.md"),
+    *((f"{section}/README.md", section) for section in SECTION_INDEXES),
+]
+
+
+@pytest.mark.parametrize(("path", "named"), STRONG_SIGNS)
+def test_each_strong_sign_rates_the_project_low(capsys, project, path, named):
+    put(project, path)
+    before = all_files(project)
+    code, out = run(capsys, "init", "--confirmed")
     assert code == EXIT_NOT_IMPLEMENTED
     assert out["command"] == "init"
     assert out["status"] == "not_implemented"
-    assert existing in out["message"]
+    assert out["confidence"] == "low"
+    assert {"path": named, "strength": "strong"}.items() <= next(
+        sign for sign in out["found"] if sign["path"] == named
+    ).items()
+    assert named in out["message"]
     assert all_files(project) == before
+
+
+def test_an_empty_folder_of_the_layout_is_a_strong_sign(capsys, project):
+    # git lists no empty folder, but init would write into it.
+    (project / "docs" / "adr").mkdir(parents=True)
+    code, out = run(capsys, "init")
+    assert code == EXIT_NOT_IMPLEMENTED
+    assert [sign["path"] for sign in out["found"]] == ["docs/adr"]
+
+
+def test_other_markdown_rates_the_project_medium(capsys, project):
+    put(project, "docs/notes.md")
+    put(project, "README.md")
+    code, out = run(capsys, "init")
+    assert code == EXIT_NEEDS_CONFIRMATION
+    assert out["confidence"] == "medium"
+    assert out["found"] == [{"path": "docs/notes.md", "strength": "weak", "what": out["found"][0]["what"]}]
+
+
+def test_weak_signs_ask_for_confirmation_and_nothing_is_written(capsys, project):
+    put(project, "docs/notes.md")
+    code, out = run(capsys, "init")
+    assert code == EXIT_NEEDS_CONFIRMATION
+    assert out["status"] == "needs_confirmation"
+    assert "--confirmed" in out["message"]
+    assert all_files(project) == ["docs", "docs/notes.md"]
+
+
+def test_confirmed_lays_down_next_to_weak_signs(capsys, project):
+    put(project, "docs/notes.md", "Our notes.\n")
+    code, out = run(capsys, "init", "--confirmed")
+    assert code == 0
+    assert out["status"] == "ok"
+    assert out["confidence"] == "medium"
+    assert (project / "docs" / "notes.md").read_text(encoding="utf-8") == "Our notes.\n"
+    assert (project / "docs" / "constitution.md").is_file()
+
+
+def test_confirmed_does_not_pass_a_strong_sign(capsys, project):
+    put(project, "docs/notes.md")
+    put(project, "CLAUDE.md")
+    code, out = run(capsys, "init", "--confirmed")
+    assert code == EXIT_NOT_IMPLEMENTED
+    assert out["confidence"] == "low"
+    assert {sign["path"]: sign["strength"] for sign in out["found"]} == {"CLAUDE.md": "strong", "docs/notes.md": "weak"}
+
+
+def test_files_git_ignores_are_not_signs(capsys, project):
+    put(project, ".gitignore", "notes/\n")
+    put(project, "notes/todo.md")
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    assert out["confidence"] == "high"
+
+
+def test_outside_git_other_projects_files_are_not_signs(capsys, tmp_path, monkeypatch):
+    root = tmp_path / "Shop"
+    root.mkdir()
+    put(root, "node_modules/some-package/CLAUDE.md")
+    put(root, ".venv/lib/notes.md")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.chdir(root)
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    assert out["confidence"] == "high"
+
+
+def test_outside_git_a_strong_sign_is_found(capsys, tmp_path, monkeypatch):
+    root = tmp_path / "Shop"
+    root.mkdir()
+    put(root, "CLAUDE.md")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.chdir(root)
+    code, out = run(capsys, "init")
+    assert code == EXIT_NOT_IMPLEMENTED
+    assert out["found"][0]["path"] == "CLAUDE.md"
 
 
 def test_init_names_the_next_step(capsys, project):

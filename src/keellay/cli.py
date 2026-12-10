@@ -15,7 +15,7 @@ from keellay import __version__
 from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
 from keellay.checks.work import read_work
-from keellay.greenfield import ExistingProject, InitError, init
+from keellay.greenfield import ExistingProject, InitError, NeedsConfirmation, init
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, DEFAULT_LEVEL, LEVELS, ConfigError, find_root, load_project
 from keellay.roles.scaffold import SUGGESTED_SKILLS, ScaffoldError, scaffold
@@ -25,6 +25,7 @@ EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_CONFIG_ERROR = 2
 EXIT_NOT_IMPLEMENTED = 3
+EXIT_NEEDS_CONFIRMATION = 4
 
 WRONG_ARGUMENT = "a wrong argument: the usage goes to standard error, with no JSON"
 
@@ -48,40 +49,51 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "checks a project's artifacts against it and writes the project's role skills.",
         fields={
             "command": "the command's name, as typed: check, roles upgrade",
-            "status": "ok, or what went wrong: failed, error, not_implemented",
+            "status": "ok, or what went wrong: failed, error, not_implemented, needs_confirmation",
         },
         exits={
             EXIT_OK: "done",
             EXIT_FINDINGS: "done, with findings that fail the command",
             EXIT_CONFIG_ERROR: "the command could not run: an error in the config, the project or the arguments; "
             "a wrong argument prints the usage to standard error and no JSON",
-            EXIT_NOT_IMPLEMENTED: "what was asked is not built yet: init in a project that already has files of "
-            "Keellay's layout",
+            EXIT_NOT_IMPLEMENTED: "what was asked is not built yet: init in a project where work has already begun",
+            EXIT_NEEDS_CONFIRMATION: "nothing was done: the owner must confirm first, then the command runs again "
+            "with the flag its message names",
         },
     ),
     ("init",): CommandHelp(
         summary="Lay the method into a new project: the layout, the constitution, the role skeletons, the checks.",
-        description="Lay the method into a new project, with no questions: .keellay/config.toml with the level, the "
-        "sections of the layout with their indexes, the constitution, the line in AGENTS.md that points to it (an "
-        "AGENTS.md already there keeps its text), and the skeletons of the four core role skills. A project that "
-        "already has any of these, AGENTS.md apart, is an existing one: init writes nothing there and reports "
-        "not_implemented, since init for an existing project is not built yet.\n\n"
+        description="Lay the method into a new project: .keellay/config.toml with the level, the sections of the "
+        "layout with their indexes, the constitution, the line in AGENTS.md that points to it, and the skeletons of "
+        "the four core role skills.\n\n"
+        "First it looks for signs that work in the project has already begun, with any agent or none, and rates its "
+        "confidence that the project is new. high, no sign: it lays the method down. medium, only weak signs (other "
+        "Markdown): it writes nothing and reports needs_confirmation; ask the owner, and on a yes run it again with "
+        "--confirmed, which leaves those files as they are. low, a strong sign (an agent's files or folders, an "
+        "AGENTS.md with text, decision records, a path the layout writes): it writes nothing and reports "
+        "not_implemented, since init for an existing project is not built yet; the owner may instead remove what "
+        "was found and run it again. init never deletes or changes what it finds.\n\n"
         "Then fill the role skills by the role generation procedure, procedures/role-generation.md in the method "
         "(keellay info: method_dir), and run keellay check.",
         fields={
             "command": "init",
-            "status": "ok; error when nothing could be written; not_implemented for an existing project",
+            "status": "ok; needs_confirmation at medium confidence; not_implemented at low; error when nothing could "
+            "be written",
+            "confidence": "high, medium or low: how sure init is that the project is new",
+            "found": "the signs of work already begun; each has path, strength (strong or weak) and what",
             "level": "the level laid down: light, standard or strict",
             "files": "the files and skill folders written, relative to the root",
             "next": "the next step: fill the role skills in the folder it names",
-            "message": "on error or not_implemented: what stopped it and what is already there",
+            "message": "on error, needs_confirmation or not_implemented: what stopped it and what to do",
         },
         exits={
             EXIT_OK: "done",
-            EXIT_CONFIG_ERROR: f"the skills path is not valid, the prefix taken from the folder name is not, "
-            f"AGENTS.md cannot be read as UTF-8, or a file could not be written; or {WRONG_ARGUMENT}",
-            EXIT_NOT_IMPLEMENTED: "the project already has files of Keellay's layout: init for an existing project "
-            "is not built yet",
+            EXIT_CONFIG_ERROR: f"the skills path is not valid, the prefix taken from the folder name is not, a file "
+            f"the assessment reads cannot be read, git cannot list the files, or a file could not be written; or "
+            f"{WRONG_ARGUMENT}",
+            EXIT_NOT_IMPLEMENTED: "low confidence: work has already begun, and init for an existing project is not "
+            "built yet",
+            EXIT_NEEDS_CONFIRMATION: "medium confidence: the owner must confirm, then run init --confirmed",
         },
     ),
     ("info",): CommandHelp(
@@ -375,10 +387,20 @@ def _check(args: argparse.Namespace) -> int:
 def _init(args: argparse.Namespace) -> int:
     command = "init"
     try:
-        laid = init(find_root(), method_dir()[0], args.level, args.skills)
-    except ExistingProject as existing:
-        _emit({"command": command, "status": "not_implemented", "message": str(existing)})
-        return EXIT_NOT_IMPLEMENTED
+        root = find_root()
+        laid = init(root, method_dir()[0], args.level, args.skills, args.confirmed, is_git_repository(root))
+    except (ExistingProject, NeedsConfirmation) as refused:
+        low = isinstance(refused, ExistingProject)
+        _emit(
+            {
+                "command": command,
+                "status": "not_implemented" if low else "needs_confirmation",
+                "confidence": refused.assessment.confidence,
+                "found": [sign.to_json() for sign in refused.assessment.found],
+                "message": str(refused),
+            }
+        )
+        return EXIT_NOT_IMPLEMENTED if low else EXIT_NEEDS_CONFIRMATION
     except (ConfigError, InitError) as problem:
         _emit({"command": command, "status": "error", "message": str(problem)})
         return EXIT_CONFIG_ERROR
@@ -390,6 +412,8 @@ def _init(args: argparse.Namespace) -> int:
         {
             "command": command,
             "status": "ok",
+            "confidence": laid.assessment.confidence,
+            "found": [sign.to_json() for sign in laid.assessment.found],
             "level": args.level,
             "files": laid.files,
             "next": f"fill the role skills in {laid.skills} by the role generation procedure, "
@@ -417,6 +441,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--skills",
         metavar="PATH",
         help=f"The folder the role skills go to, relative to the project root; by default {SUGGESTED_SKILLS}.",
+    )
+    init_parser.add_argument(
+        "--confirmed",
+        action="store_true",
+        help="The owner has confirmed laying the method down next to the weak signs found; changes nothing when a "
+        "strong sign is found.",
     )
     commands.add_parser("info", **_parser_args(("info",)))
     commands.add_parser("paths", **_parser_args(("paths",)))

@@ -52,7 +52,7 @@ def test_top_level_help_says_what_commands_share(capsys):
     text = help_of(capsys)
     assert "one JSON object" in text
     assert listed(text, "JSON fields:") == {"command", "status"}
-    assert listed(text, "Exit codes:") == {"0", "1", "2", "3"}
+    assert listed(text, "Exit codes:") == {"0", "1", "2", "3", "4"}
     assert "keellay <command> --help" in " ".join(text.split())
 
 
