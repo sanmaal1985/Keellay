@@ -1,0 +1,6 @@
+# Keellay's settings for this project, so every agent and check reads the same level and the same places
+# (layout.md in the Keellay method; `keellay paths` shows what they resolve to).
+level = "$level"
+
+[roles]
+skills = "$skills"

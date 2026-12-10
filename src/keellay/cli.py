@@ -15,20 +15,16 @@ from keellay import __version__
 from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
 from keellay.checks.work import read_work
+from keellay.greenfield import ExistingProject, InitError, init
 from keellay.method_files import method_dir
-from keellay.paths import CONFIG_FILE, ConfigError, find_root, load_project
-from keellay.roles.scaffold import ScaffoldError, scaffold
+from keellay.paths import CONFIG_FILE, DEFAULT_LEVEL, LEVELS, ConfigError, find_root, load_project
+from keellay.roles.scaffold import SUGGESTED_SKILLS, ScaffoldError, scaffold
 from keellay.roles.upgrade import upgrade
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_CONFIG_ERROR = 2
 EXIT_NOT_IMPLEMENTED = 3
-
-# Commands that exist in the interface but are not built yet, with what each will do.
-PLANNED = {
-    "init": "Lay the method into a project: greenfield from scratch, brownfield after analysis and the owner's yes.",
-}
 
 WRONG_ARGUMENT = "a wrong argument: the usage goes to standard error, with no JSON"
 
@@ -59,7 +55,33 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             EXIT_FINDINGS: "done, with findings that fail the command",
             EXIT_CONFIG_ERROR: "the command could not run: an error in the config, the project or the arguments; "
             "a wrong argument prints the usage to standard error and no JSON",
-            EXIT_NOT_IMPLEMENTED: "the command is not built yet",
+            EXIT_NOT_IMPLEMENTED: "what was asked is not built yet: init in a project that already has files of "
+            "Keellay's layout",
+        },
+    ),
+    ("init",): CommandHelp(
+        summary="Lay the method into a new project: the layout, the constitution, the role skeletons, the checks.",
+        description="Lay the method into a new project, with no questions: .keellay/config.toml with the level, the "
+        "sections of the layout with their indexes, the constitution, the line in AGENTS.md that points to it (an "
+        "AGENTS.md already there keeps its text), and the skeletons of the four core role skills. A project that "
+        "already has any of these, AGENTS.md apart, is an existing one: init writes nothing there and reports "
+        "not_implemented, since init for an existing project is not built yet.\n\n"
+        "Then fill the role skills by the role generation procedure, procedures/role-generation.md in the method "
+        "(keellay info: method_dir), and run keellay check.",
+        fields={
+            "command": "init",
+            "status": "ok; error when nothing could be written; not_implemented for an existing project",
+            "level": "the level laid down: light, standard or strict",
+            "files": "the files and skill folders written, relative to the root",
+            "next": "the next step: fill the role skills in the folder it names",
+            "message": "on error or not_implemented: what stopped it and what is already there",
+        },
+        exits={
+            EXIT_OK: "done",
+            EXIT_CONFIG_ERROR: f"the skills path is not valid, the prefix taken from the folder name is not, "
+            f"AGENTS.md cannot be read as UTF-8, or a file could not be written; or {WRONG_ARGUMENT}",
+            EXIT_NOT_IMPLEMENTED: "the project already has files of Keellay's layout: init for an existing project "
+            "is not built yet",
         },
     ),
     ("info",): CommandHelp(
@@ -168,19 +190,6 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             f"or a file could not be read or written; or {WRONG_ARGUMENT}",
         },
     ),
-    **{
-        (name,): CommandHelp(
-            summary=f"(not implemented) {summary}",
-            description=f"{summary} Not built yet: it reports status not_implemented and exits with 3.",
-            fields={
-                "command": name,
-                "status": "not_implemented",
-                "message": "what the command will do",
-            },
-            exits={EXIT_NOT_IMPLEMENTED: "the command is not built yet", EXIT_CONFIG_ERROR: WRONG_ARGUMENT},
-        )
-        for name, summary in PLANNED.items()
-    },
 }
 
 WIDTH = 79  # argparse's own width when it cannot ask the terminal; the help is read by agents more than by people
@@ -363,9 +372,32 @@ def _check(args: argparse.Namespace) -> int:
     return EXIT_FINDINGS if failed else EXIT_OK
 
 
-def _planned(name: str) -> int:
-    _emit({"command": name, "status": "not_implemented", "message": PLANNED[name]})
-    return EXIT_NOT_IMPLEMENTED
+def _init(args: argparse.Namespace) -> int:
+    command = "init"
+    try:
+        laid = init(find_root(), method_dir()[0], args.level, args.skills)
+    except ExistingProject as existing:
+        _emit({"command": command, "status": "not_implemented", "message": str(existing)})
+        return EXIT_NOT_IMPLEMENTED
+    except (ConfigError, InitError) as problem:
+        _emit({"command": command, "status": "error", "message": str(problem)})
+        return EXIT_CONFIG_ERROR
+    except OSError as problem:  # everything was checked first; a disk or permission failure is the user's to fix
+        message = f"a file could not be written: {problem}; some files may already be written"
+        _emit({"command": command, "status": "error", "message": message})
+        return EXIT_CONFIG_ERROR
+    _emit(
+        {
+            "command": command,
+            "status": "ok",
+            "level": args.level,
+            "files": laid.files,
+            "next": f"fill the role skills in {laid.skills} by the role generation procedure, "
+            "procedures/role-generation.md in the method (keellay info: method_dir), then run keellay check and "
+            "commit",
+        }
+    )
+    return EXIT_OK
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -374,6 +406,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="keellay", **top)
     parser.add_argument("--version", action="version", version=f"keellay {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+    init_parser = commands.add_parser("init", **_parser_args(("init",)))
+    init_parser.add_argument(
+        "--level",
+        choices=LEVELS,
+        default=DEFAULT_LEVEL,
+        help=f"The project's level: {', '.join(LEVELS)}; by default {DEFAULT_LEVEL}.",
+    )
+    init_parser.add_argument(
+        "--skills",
+        metavar="PATH",
+        help=f"The folder the role skills go to, relative to the project root; by default {SUGGESTED_SKILLS}.",
+    )
     commands.add_parser("info", **_parser_args(("info",)))
     commands.add_parser("paths", **_parser_args(("paths",)))
     check = commands.add_parser("check", **_parser_args(("check",)))
@@ -413,8 +457,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Core roles or instances (<core role>-<qualifier>) to upgrade; by default every skill the scaffold wrote.",
     )
     upgrade_parser.add_argument("--apply", action="store_true", help="Write the upgrade instead of only showing it.")
-    for name in PLANNED:
-        commands.add_parser(name, **_parser_args((name,)))
     return parser
 
 
@@ -428,4 +470,4 @@ def main(argv: list[str] | None = None) -> int:
         return _check(args)
     if args.command == "roles":
         return _roles_upgrade(args) if args.roles_command == "upgrade" else _roles_scaffold(args)
-    return _planned(args.command)
+    return _init(args)

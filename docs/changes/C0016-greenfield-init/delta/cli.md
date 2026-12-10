@@ -12,7 +12,7 @@ If `keellay init` runs in a project that already has any of the files it would w
 CLI shall write nothing, report status `not_implemented` with a message that names those files and says that `init`
 for an existing project is not built yet, and exit with code 3.
 
-Verified by: `tests/test_cli.py::test_planned_commands_report_not_implemented`
+Verified by: `tests/test_init.py::test_an_existing_project_reports_not_implemented_and_nothing_is_written`
 
 #### Scenario: an existing project
 

@@ -2,8 +2,8 @@
 
     uv run --isolated --no-project --with dist/*.whl tests/check_wheel.py
 
-Checks that the installed package starts and carries the method files inside it, and that the role skills it
-scaffolds from those files are found up to date by its upgrade.
+Checks that the installed package starts and carries the method files inside it, that the role skills it
+scaffolds from those files are found up to date by its upgrade, and that init lays down a project from its templates.
 """
 
 import json
@@ -32,5 +32,11 @@ with tempfile.TemporaryDirectory() as folder:
     assert upgraded["skills"] == [], upgraded
     assert isinstance(upgraded["unchanged"], list), upgraded
     assert len(upgraded["unchanged"]) == 4, upgraded
+
+with tempfile.TemporaryDirectory() as folder:
+    # The templates init lays down come with the method inside the wheel.
+    laid = keellay("init", cwd=folder)
+    assert laid["status"] == "ok", laid
+    assert (Path(folder) / "docs" / "constitution.md").is_file(), laid
 
 print(f"smoke test passed: keellay {info['version']}, method at {info['method_dir']}")

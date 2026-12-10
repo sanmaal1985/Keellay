@@ -11,3 +11,4 @@ package and derives each project's own setup from it.
 | [contracts/](contracts/) | Role contracts: product owner, architect, developer, manager; who does what | draft |
 | [formats/](formats/) | Artifact formats: change, living spec, delta, bugfix, ADR, lesson, PRD, idea, constitution | draft |
 | [procedures/](procedures/) | Role generation and upgrade; planned: brownfield analysis, delta merge, closing a change | draft |
+| [templates/](templates/) | What `keellay init` lays down in a new project: config, constitution, section indexes, PRD | draft |
