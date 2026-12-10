@@ -153,11 +153,12 @@ repository and all but `.git`, `node_modules`, `.venv` and `venv` outside one, a
 project is new: `low` when it finds a strong sign, `medium` when it finds only weak signs, `high` when it finds none.
 Strong signs are: an `AGENTS.md` with any text; `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.cursorrules`,
 `.windsurfrules`, `.clinerules` or `.github/copilot-instructions.md`; a `.claude`, `.cursor`, `.windsurf`, `.agents` or
-`.github/instructions` folder; a `.mdc` file; a folder named `adr` or `decisions`; and any path the layout would write
-(`.keellay`, the constitution, a section). Weak signs are any other Markdown file except `README.md`, `CHANGELOG.md`,
-`LICENSE.md` and `CONTRIBUTING.md` (names in any case). The output of `init` at status `ok`, `needs_confirmation` and
-`not_implemented` carries `confidence` and `found`, the signs with their path, `strong` or `weak`, and what each one
-is.
+`.github/instructions` folder; a `.mdc` file; a folder named `adr` or `decisions` that holds Markdown; and any path
+the layout would write (`.keellay`, the constitution, a section). Weak signs are any other Markdown file except
+`README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` (names in any case). A tracked file deleted from disk
+is not a sign; if git cannot list the files, the CLI shall write nothing, report status `error` and exit with code 2.
+The output of `init` at status `ok`, `needs_confirmation` and `not_implemented` carries `confidence` and `found`, the
+signs with their path, `strong` or `weak`, and what each one is.
 
 Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,
 `tests/test_init.py::test_each_strong_sign_rates_the_project_low`,
@@ -166,7 +167,10 @@ Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,
 `tests/test_init.py::test_files_git_ignores_are_not_signs`,
 `tests/test_init.py::test_an_empty_folder_of_the_layout_is_a_strong_sign`,
 `tests/test_init.py::test_outside_git_other_projects_files_are_not_signs`,
-`tests/test_init.py::test_outside_git_a_strong_sign_is_found`
+`tests/test_init.py::test_outside_git_a_strong_sign_is_found`,
+`tests/test_init.py::test_a_code_folder_named_decisions_is_no_sign`,
+`tests/test_init.py::test_a_tracked_agents_md_deleted_from_disk_is_no_sign`,
+`tests/test_init.py::test_git_that_cannot_list_the_files_stops_init_before_anything_is_written`
 
 #### Scenario: code from a generator
 

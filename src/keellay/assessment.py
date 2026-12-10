@@ -104,10 +104,12 @@ def _sign_of(root: Path, path: str, layout_paths: list[str]) -> Sign | None:
         return Sign(path, STRONG, "AGENTS.md with text: instructions for agents") if _has_text(root / path) else None
     if name.endswith(".mdc"):
         return Sign(path, STRONG, "rules for Cursor")
+    is_markdown = name.endswith(".md")
+    # A record of decisions is Markdown; a code module named `decisions` is not one.
     for depth, folder in enumerate(folders):
-        if folder.lower() in _DECISION_FOLDERS:
+        if is_markdown and folder.lower() in _DECISION_FOLDERS:
             return Sign("/".join(folders[: depth + 1]), STRONG, "a folder of decision records")
-    if name.endswith(".md") and name not in _COMMON_MARKDOWN:
+    if is_markdown and name not in _COMMON_MARKDOWN:
         return Sign(path, WEAK, "Markdown: notes, documents or an agent's instructions")
     return None
 
@@ -115,6 +117,9 @@ def _sign_of(root: Path, path: str, layout_paths: list[str]) -> Sign | None:
 def _has_text(path: Path) -> bool:
     try:
         return bool(path.read_bytes().decode("utf-8-sig").strip())
+    except FileNotFoundError:
+        # git still lists a tracked file deleted from disk; with nothing there, there is no text.
+        return False
     except UnicodeDecodeError as error:
         raise AssessmentError(
             f"{path.name} cannot be read as UTF-8 ({error}); save it as UTF-8 and run keellay init again. Nothing "

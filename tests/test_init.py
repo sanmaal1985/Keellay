@@ -259,6 +259,38 @@ def test_confirmed_does_not_pass_a_strong_sign(capsys, project):
     assert {sign["path"]: sign["strength"] for sign in out["found"]} == {"CLAUDE.md": "strong", "docs/notes.md": "weak"}
 
 
+def test_a_code_folder_named_decisions_is_no_sign(capsys, project):
+    put(project, "src/decisions/engine.py", "RULES = []\n")
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    assert out["confidence"] == "high"
+
+
+def test_a_tracked_agents_md_deleted_from_disk_is_no_sign(capsys, project):
+    put(project, "AGENTS.md", "Old instructions.\n")
+    subprocess.run(["git", "add", "AGENTS.md"], cwd=project, check=True)
+    (project / "AGENTS.md").unlink()
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    assert out["confidence"] == "high"
+
+
+def test_git_that_cannot_list_the_files_stops_init_before_anything_is_written(capsys, project, monkeypatch):
+    real_run = subprocess.run
+
+    def failing_ls_files(args, **kwargs):
+        if "ls-files" in args:
+            return subprocess.CompletedProcess(args, 128, b"", b"fatal: index file corrupt")
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", failing_ls_files)
+    code, out = run(capsys, "init")
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert "git could not list" in out["message"]
+    assert all_files(project) == []
+
+
 def test_files_git_ignores_are_not_signs(capsys, project):
     put(project, ".gitignore", "notes/\n")
     put(project, "notes/todo.md")
