@@ -63,6 +63,10 @@ keellay init                # --level light | standard | strict, standard by def
 goes through the hook. The CI workflow `init` writes installs Keellay at the same tag, so the tag `v0.1.0` must exist
 on GitHub for it to run.
 
+A folder that already has other Markdown files gets `needs_confirmation` (exit 4) and nothing is written; after the
+owner agrees, `keellay init --confirmed` lays the method down next to them. A folder that already has an agent setup
+or decision records gets `not_implemented` (exit 3): `init` for existing projects is not built yet.
+
 ## Repository layout
 
 | Path | What it holds |
