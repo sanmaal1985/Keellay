@@ -8,18 +8,23 @@ project as it was, and nothing `init` finds is ever deleted or changed.
 
 import datetime
 import json
+import re
 import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
+from keellay import __version__
 from keellay.assessment import Assessment, AssessmentError, assess
 from keellay.paths import CONFIG_FILE, DEFAULT_SECTIONS, load_project, skills_folder
 from keellay.roles.scaffold import MANIFEST_FILE, SUGGESTED_SKILLS, ScaffoldError, scaffold, wanted_roles
 
 AGENTS_FILE = "AGENTS.md"
 TEMPLATES = "templates"
+WORKFLOW = ".github/workflows/keellay.yml"
+# CI runs the hook's checks from level standard up (levels.md).
+_WORKFLOW_LEVELS = ("standard", "strict")
 # The sections a level lays down; light has no living specs (levels.md).
 _SECTIONS_BY_LEVEL = {
     "light": ("product", "changes", "adr", "lessons"),
@@ -110,6 +115,15 @@ def init(
         raise InitError(f"{AGENTS_FILE} is there but is not a file; init writes its line into it. Nothing was written")
 
     contents = {target: _render(templates, template, values) for target, template in _planned_files(level).items()}
+    warnings = []
+    if level in _WORKFLOW_LEVELS:
+        # GitHub's `${{ }}` and the shell's variables start with `$` too, so only `$version` is replaced here.
+        contents[WORKFLOW] = (templates / "keellay.yml").read_text(encoding="utf-8").replace("$version", __version__)
+        if not re.fullmatch(r"\d+\.\d+\.\d+", __version__):
+            warnings.append(
+                f"this Keellay is version {__version__}, which no release tag names, so the workflow in {WORKFLOW} "
+                f"installs a tag that may not exist: set it to a released version"
+            )
     try:
         # The scaffold checks everything before it writes, so a refusal here still leaves the project untouched.
         written_skills = scaffold(project, method, [], None)
@@ -127,7 +141,6 @@ def init(
     files.append(AGENTS_FILE)
 
     # The hook comes last: once it is there, a commit runs `keellay check`, which needs the constitution and the line.
-    warnings = []
     if hook is None:
         warnings.append(
             "no git repository here, so no pre-commit hook was installed and nothing checks a commit; after git "
@@ -170,6 +183,7 @@ def _layout_paths(level: str, skill_folders: list[str]) -> list[str]:
         DEFAULT_SECTIONS["constitution"],
         *(DEFAULT_SECTIONS[section] for section in _SECTIONS_BY_LEVEL[level]),
         *skill_folders,
+        *([WORKFLOW] if level in _WORKFLOW_LEVELS else []),
     ]
 
 

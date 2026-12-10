@@ -17,4 +17,5 @@ matter holds it, always quoted. The role skills themselves are not here: `init` 
 | [changes/README.md](changes/README.md) | `docs/changes/README.md` | all |
 | [adr/README.md](adr/README.md) | `docs/adr/README.md` | all |
 | [lessons/README.md](lessons/README.md) | `docs/lessons/README.md` | all |
+| [keellay.yml](keellay.yml) | `.github/workflows/keellay.yml`; `$version` is the only placeholder in it, since GitHub's `${{ }}` and the shell's variables start with `$` too | standard, strict |
 | [pre-commit](pre-commit) | the repository's `pre-commit` hook, written last; none outside git | all |

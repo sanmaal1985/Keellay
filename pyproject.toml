@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "keellay"
-version = "0.0.0"
+version = "0.1.0"
 description = "Vendor-agnostic spec-driven development framework for projects built with AI coding agents."
 readme = "README.md"
 license = "MIT"
