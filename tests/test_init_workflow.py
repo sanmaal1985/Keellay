@@ -64,12 +64,13 @@ def test_level_light_writes_no_workflow(capsys, project):
     assert WORKFLOW not in out["files"]
 
 
-def test_a_version_with_no_release_tag_is_named_in_a_warning(capsys, project, monkeypatch):
-    monkeypatch.setattr("keellay.greenfield.__version__", "0.0.0+unknown")
+@pytest.mark.parametrize("version", ["0.0.0+unknown", "0.1.0.dev1", "0.1"])
+def test_a_version_with_no_release_tag_is_named_in_a_warning(capsys, project, monkeypatch, version):
+    monkeypatch.setattr("keellay.greenfield.__version__", version)
     code, out = run(capsys, "init")
     assert code == 0
-    assert "@v0.0.0+unknown" in (project / WORKFLOW).read_text(encoding="utf-8")
-    assert any("0.0.0+unknown" in warning and WORKFLOW in warning for warning in out["warnings"]), out["warnings"]
+    assert f"@v{version}" in (project / WORKFLOW).read_text(encoding="utf-8")
+    assert any(version in warning and WORKFLOW in warning for warning in out["warnings"]), out["warnings"]
 
 
 def test_a_workflow_already_there_is_a_strong_sign(capsys, project):

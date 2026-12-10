@@ -137,8 +137,8 @@ Verified by: `tests/test_init_hook.py::test_outside_git_everything_but_the_hook_
 Where the level is standard or strict, the CLI shall write `.github/workflows/keellay.yml`, which on every pull request
 installs Keellay from `git+https://github.com/sanmaal1985/Keellay` at the tag `v<version>` of the CLI that wrote it
 and runs `keellay check` with `--base` set to the pull request's base and `--branch` to its head; a workflow already
-at that path is a strong sign (REQ-init-009); where the CLI's version is not a release version (`<major>.<minor>.<patch>`),
-a warning says that the tag the workflow names may not exist.
+at that path is a strong sign (REQ-init-009); where the CLI's version is not a release version
+(`<major>.<minor>.<patch>`), a warning says that the tag the workflow names may not exist.
 
 Verified by: `tests/test_init_workflow.py::test_the_version_is_0_1_0`,
 `tests/test_init_workflow.py::test_the_workflow_checks_every_pull_request_with_the_version_that_wrote_it`,
