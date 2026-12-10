@@ -189,7 +189,7 @@ mechanism holds where a reminder depends on the next session reading it.
 | Method: procedures | role generation: draft; brownfield analysis, delta merge, closing a change: planned |
 | CLI: `--version`, `info`, JSON output, the help of every command | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
-| CLI: `init` for a new project | built |
+| CLI: `init` for a new project | built — [specs/init.md](specs/init.md) |
 | CLI: `init` for an existing project (brownfield) | planned; `init` reports `not_implemented` when it finds work already begun |
 | CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
 | CLI: delta merge | planned; command not named yet |
