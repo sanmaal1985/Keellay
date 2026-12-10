@@ -102,7 +102,10 @@ Verified by: `tests/test_init.py::test_skills_go_to_the_folder_given`,
 The CLI shall write a `pre-commit` hook in the repository's hooks folder that runs `keellay check --staged` and stops
 the commit when it fails, and shall write it after the constitution and the `AGENTS.md` line.
 
-Verified by: `tests/test_init_hook.py::test_init_writes_the_hook_after_the_rest`,
+Verified by: `tests/test_init_hook.py::test_init_writes_the_hook_after_the_constitution_and_agents_md`,
+`tests/test_init_hook.py::test_init_writes_the_hook`,
+`tests/test_init_hook.py::test_the_hook_goes_to_an_absolute_core_hooks_path_outside_the_project`,
+`tests/test_init_hook.py::test_the_hook_stops_the_commit_when_keellay_is_not_on_the_path`,
 `tests/test_init_hook.py::test_a_commit_with_the_role_skeletons_not_filled_is_stopped`,
 `tests/test_init_hook.py::test_a_commit_with_the_role_skills_filled_goes_through`,
 `tests/test_init_hook.py::test_the_hook_goes_where_core_hooks_path_points`,

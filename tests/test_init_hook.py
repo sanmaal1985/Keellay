@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,27 @@ def commit_everything(root):
     )
 
 
-def test_init_writes_the_hook_after_the_rest(capsys, project):
+def test_init_writes_the_hook_after_the_constitution_and_agents_md(capsys, project, monkeypatch):
+    written = []
+    write_text, write_bytes = Path.write_text, Path.write_bytes
+
+    def recording_text(self, *args, **kwargs):
+        written.append(self.name)
+        return write_text(self, *args, **kwargs)
+
+    def recording_bytes(self, *args, **kwargs):
+        written.append(self.name)
+        return write_bytes(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", recording_text)
+    monkeypatch.setattr(Path, "write_bytes", recording_bytes)
+    assert main(["init"]) == 0
+    assert written[-1] == "pre-commit"
+    assert written.index("constitution.md") < written.index("pre-commit")
+    assert written.index("AGENTS.md") < written.index("pre-commit")
+
+
+def test_init_writes_the_hook(capsys, project):
     code, out = run(capsys, "init")
     assert code == 0
     hook = project / ".git" / "hooks" / "pre-commit"
@@ -86,6 +107,34 @@ def test_the_hook_goes_where_core_hooks_path_points(capsys, project):
     assert (project / ".githooks" / "pre-commit").is_file()
     assert not (project / ".git" / "hooks" / "pre-commit").exists()
     assert ".githooks/pre-commit" in out["files"]
+
+
+def test_the_hook_goes_to_an_absolute_core_hooks_path_outside_the_project(capsys, project):
+    hooks = project.parent / "shared-hooks"
+    subprocess.run(["git", "config", "core.hooksPath", hooks.as_posix()], cwd=project, check=True)
+    code, out = run(capsys, "init")
+    assert code == 0, out
+    assert (hooks / "pre-commit").is_file()
+    assert (hooks / "pre-commit").resolve().as_posix() in out["files"]
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="no POSIX shell to run the hook with")
+def test_the_hook_stops_the_commit_when_keellay_is_not_on_the_path(tmp_path):
+    from keellay.method_files import method_dir
+
+    sh = shutil.which("sh")
+    assert sh is not None
+    hook = method_dir()[0] / "templates" / "pre-commit"
+    result = subprocess.run(
+        [sh, hook.as_posix()],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env=dict(os.environ, PATH=str(Path(sh).parent)),
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "keellay is not on the PATH" in result.stderr
 
 
 def test_a_hook_already_there_is_a_strong_sign(capsys, project):
