@@ -4,10 +4,12 @@ and the constitution has its sections and is pointed to from `AGENTS.md`."""
 import json
 import subprocess
 from pathlib import Path
+from string import Template
 from typing import Any
 
 import pytest
 
+from keellay.checks.markdown import FILL_MARKER
 from keellay.cli import main
 from tests.helpers import CONSTITUTION, add_constitution
 
@@ -241,3 +243,58 @@ def test_constitution_in_another_repository(capsys, monkeypatch, project):
     (project / "AGENTS.md").unlink()
     _, out = run_check(project, capsys, monkeypatch)
     assert of(out, "constitution") == []
+
+
+# Fill markers init leaves in the constitution and the PRD (REQ-check-013, REQ-check-014)
+
+
+MARKER = "<!-- keellay:fill {}\n- Holds: what the section holds.\n- Ask the owner: what to ask.\n-->\n"
+
+
+def test_fill_marker_left_in_the_constitution(capsys, monkeypatch, project):
+    text = CONSTITUTION.replace("A test project.", MARKER.format("Project"))
+    assert text != CONSTITUTION
+    write(project, "docs/constitution.md", text)
+    _, out = run_check(project, capsys, monkeypatch)
+    [finding] = of(out, "constitution")
+    assert finding["severity"] == "error" and finding["line"] == 10
+    assert "Project" in finding["message"] and "fill marker" in finding["message"]
+
+
+def test_fill_marker_left_in_the_prd(capsys, monkeypatch, project):
+    text = prd(area()).replace("## Purpose", "## Users\n\n" + MARKER.format("Users") + "\n## Purpose")
+    assert text != prd(area())
+    write(project, PRD, text)
+    _, out = run_check(project, capsys, monkeypatch)
+    [finding] = of(out, "prd")
+    assert finding["severity"] == "error" and finding["file"] == PRD
+    assert "Users" in finding["message"] and "fill marker" in finding["message"]
+
+
+def test_a_fill_marker_in_a_code_example_is_not_reported(capsys, monkeypatch, project):
+    example = "\n```markdown\n" + MARKER.format("Users") + "```\n"
+    write(project, "docs/constitution.md", CONSTITUTION.replace("A test project.", "A test project.\n" + example))
+    write(project, PRD, prd(area()).replace("P.", "P.\n" + example))
+    _, out = run_check(project, capsys, monkeypatch)
+    assert of(out, "constitution") == [] and of(out, "prd") == []
+
+
+def test_documents_laid_down_by_init_and_filled_have_no_marker_finding(capsys, monkeypatch, project):
+    # The templates init renders, with every marker's first line replaced by the owner's text.
+    method = Path(__file__).resolve().parent.parent / "method" / "templates"
+    values = {"project": "Shop", "project_yaml": '"Shop"', "date": "2026-12-12"}
+    for template, target in (("constitution.md", "docs/constitution.md"), ("product/prd.md", PRD)):
+        rendered = Template((method / template).read_text(encoding="utf-8")).substitute(values)
+        filled = "\n".join(
+            "Written with the owner." if line.startswith(FILL_MARKER) else line for line in rendered.split("\n")
+        )
+        assert filled != rendered, template
+        write(project, target, filled)
+    _, out = run_check(project, capsys, monkeypatch)
+    assert of(out, "constitution") == [] and of(out, "prd") == []
+
+
+def test_a_missing_prd_has_no_marker_finding(capsys, monkeypatch, project):
+    assert not (project / PRD).exists()
+    _, out = run_check(project, capsys, monkeypatch)
+    assert of(out, "prd") == []

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from keellay.checks.markdown import FILL_MARKER
 from keellay.cli import EXIT_NOT_IMPLEMENTED, main
-from keellay.roles.scaffold import FILL_MARKER
 
 IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
 
@@ -83,18 +83,22 @@ def test_a_commit_with_the_role_skeletons_not_filled_is_stopped(capsys, project)
     result = commit_everything(project)
     assert result.returncode != 0, result
     output = result.stdout + result.stderr
-    assert "fill marker" in output and '"check": "roles"' in output, output
+    assert "fill marker" in output, output
+    for check in ("roles", "constitution", "prd"):
+        assert f'"check": "{check}"' in output, (check, output)
     assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True).returncode != 0
 
 
 def test_a_commit_with_the_role_skills_filled_goes_through(capsys, project):
+    # The constitution and the PRD carry fill markers too, so they are filled as well.
     assert main(["init"]) == 0
     capsys.readouterr()
-    for skill in (project / ".agents" / "skills").glob("*/SKILL.md"):
-        lines = skill.read_text(encoding="utf-8").split("\n")
+    documents = [project / "docs" / "constitution.md", project / "docs" / "product" / "prd.md"]
+    for path in [*(project / ".agents" / "skills").glob("*/SKILL.md"), *documents]:
+        lines = path.read_text(encoding="utf-8").split("\n")
         filled = ["Filled for this project." if line.startswith(FILL_MARKER) else line for line in lines]
-        assert filled != lines, f"{skill} held no fill marker to replace"
-        skill.write_text("\n".join(filled), encoding="utf-8", newline="\n")
+        assert filled != lines, f"{path} held no fill marker to replace"
+        path.write_text("\n".join(filled), encoding="utf-8", newline="\n")
     result = commit_everything(project)
     assert result.returncode == 0, result.stdout + result.stderr
     assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True).returncode == 0

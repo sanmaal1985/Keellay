@@ -15,14 +15,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from keellay.checks.markdown import without_code_blocks
+from keellay.checks.markdown import FILL_MARKER, without_code_blocks
 from keellay.paths import CONFIG_FILE, Project, skills_folder
 from keellay.roles.contracts import CORE_ROLES, DESCRIPTION_LIMIT, Contract, method_contracts
 
 MANIFEST_FILE = Path(".keellay") / "manifest.json"
 SKILL_NAME_LIMIT = 64  # the Agent Skills format's limit for `name`
 SUGGESTED_SKILLS = ".agents/skills"
-FILL_MARKER = "<!-- keellay:fill "
 # The method's folders a contract's references are looked up in, in this order.
 _REFERENCE_FOLDERS = ("formats", ".", "procedures")
 _QUALIFIER = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -42,6 +41,11 @@ class Wanted:
     def name(self, prefix: str) -> str:
         role = self.role if self.qualifier is None else f"{self.role}-{self.qualifier}"
         return f"{prefix}-{role}" if prefix else role
+
+
+def valid_prefix(prefix: str) -> bool:
+    """Whether the skills can be named with `prefix`: lowercase letters and digits joined by hyphens, or empty."""
+    return not prefix or _QUALIFIER.fullmatch(prefix) is not None
 
 
 def wanted_roles(names: list[str]) -> list[Wanted]:
@@ -75,7 +79,7 @@ def scaffold(project: Project, method: Path, names: list[str], skills_arg: str |
         raise ScaffoldError(f"the method's contracts cannot be read: {error}") from error
 
     prefix = project.roles.prefix
-    if prefix and not _QUALIFIER.match(prefix):
+    if not valid_prefix(prefix):
         raise ScaffoldError(
             f"prefix {prefix!r} under [roles] must be lowercase letters and digits joined by hyphens, or empty"
         )

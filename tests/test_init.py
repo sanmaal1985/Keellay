@@ -61,13 +61,24 @@ def test_init_at_level_light_leaves_out_the_specs(capsys, project):
 
 
 @pytest.mark.parametrize("level", ["light", "standard", "strict"])
-def test_check_after_init_finds_only_the_fill_markers_of_the_roles(capsys, project, level):
+def test_check_after_init_finds_only_the_fill_markers(capsys, project, level):
     assert main(["init", "--level", level]) == 0
     capsys.readouterr()
     main(["check"])
     findings = json.loads(capsys.readouterr().out)["findings"]
-    assert findings, "the role skeletons still hold their fill markers"
-    assert all(finding["check"] == "roles" and "fill marker" in finding["message"] for finding in findings), findings
+    assert all("fill marker" in finding["message"] for finding in findings), findings
+    assert {finding["check"] for finding in findings} == {"roles", "constitution", "prd"}, findings
+
+
+def test_the_constitution_and_the_prd_carry_fill_markers(capsys, project):
+    assert main(["init"]) == 0
+    capsys.readouterr()
+    constitution = (project / "docs" / "constitution.md").read_text(encoding="utf-8")
+    prd = (project / "docs" / "product" / "prd.md").read_text(encoding="utf-8")
+    assert "\n## Project\n\n<!-- keellay:fill Project\n" in constitution
+    for title in ("Purpose", "Users", "Non-goals", "Areas"):
+        assert f"\n## {title}\n\n<!-- keellay:fill {title}\n" in prd, title
+    assert "$project" not in constitution + prd
 
 
 def test_a_project_renamed_after_init_keeps_its_skill_names(capsys, project, monkeypatch):
@@ -79,7 +90,7 @@ def test_a_project_renamed_after_init_keeps_its_skill_names(capsys, project, mon
     monkeypatch.chdir(renamed)
     main(["check"])
     findings = json.loads(capsys.readouterr().out)["findings"]
-    assert all(finding["check"] == "roles" and "fill marker" in finding["message"] for finding in findings), findings
+    assert all("fill marker" in finding["message"] for finding in findings), findings
     _, paths = run(capsys, "paths")
     assert paths["roles"]["prefix"] == "shop"
     assert paths["roles"]["project"] == "Shop"
@@ -113,7 +124,7 @@ def test_a_project_name_outside_the_bmp_is_written_into_the_config_as_it_reads(c
     assert yaml.load(text.split("---")[1], Loader=yaml.BaseLoader)["project"] == "shop\U0001f600"
     main(["check"])
     findings = json.loads(capsys.readouterr().out)["findings"]
-    assert all(finding["check"] == "roles" and "fill marker" in finding["message"] for finding in findings), findings
+    assert all("fill marker" in finding["message"] for finding in findings), findings
 
 
 QUOTED = [
@@ -221,6 +232,123 @@ def test_a_folder_name_with_no_letters_or_digits_gives_skills_with_no_prefix(cap
     code, out = run(capsys, "init")
     assert code == 0, out
     assert (root / ".agents" / "skills" / "architect" / "SKILL.md").is_file()
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    """An empty git repository in a folder of the name given, as the current folder."""
+
+    def make(name):
+        root = tmp_path / name
+        root.mkdir()
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        monkeypatch.chdir(root)
+        return root
+
+    return make
+
+
+def front_matter(path):
+    return yaml.load(path.read_text(encoding="utf-8").split("---")[1], Loader=yaml.BaseLoader)
+
+
+def roles_config(root):
+    return tomllib.loads((root / ".keellay" / "config.toml").read_text(encoding="utf-8"))["roles"]
+
+
+def test_the_project_name_given_is_written_everywhere(capsys, folder):
+    root = folder("my-game")
+    code, out = run(capsys, "init", "--project", "Night Shop")
+    assert code == 0, out
+    assert roles_config(root)["project"] == "Night Shop"
+    assert roles_config(root)["prefix"] == "night-shop"
+    constitution = root / "docs" / "constitution.md"
+    prd = root / "docs" / "product" / "prd.md"
+    assert front_matter(constitution)["project"] == "Night Shop"
+    assert "# Constitution: Night Shop\n" in constitution.read_text(encoding="utf-8")
+    assert front_matter(prd)["product"] == "Night Shop"
+    assert "\n# Night Shop\n" in prd.read_text(encoding="utf-8")
+    for role in CORE_ROLES:
+        skill = root / ".agents" / "skills" / f"night-shop-{role}" / "SKILL.md"
+        assert front_matter(skill)["description"].startswith("Night Shop project role: "), role
+    assert "my-game" not in "".join(path.read_text(encoding="utf-8") for path in (constitution, prd))
+
+
+def test_a_project_name_with_no_latin_letters_takes_the_prefix_from_the_folder(capsys, folder):
+    root = folder("magazin")
+    code, out = run(capsys, "init", "--project", "Магазин")
+    assert code == 0, out
+    assert roles_config(root)["project"] == "Магазин"
+    assert roles_config(root)["prefix"] == "magazin"
+    assert "# Constitution: Магазин\n" in (root / "docs" / "constitution.md").read_text(encoding="utf-8")
+    assert "\n# Магазин\n" in (root / "docs" / "product" / "prd.md").read_text(encoding="utf-8")
+    skill = root / ".agents" / "skills" / "magazin-architect" / "SKILL.md"
+    assert front_matter(skill)["description"].startswith("Магазин project role: ")
+    main(["check"])
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert all("fill marker" in finding["message"] for finding in findings), findings
+
+
+def test_the_prefix_given_names_the_skills(capsys, folder):
+    root = folder("my-game")
+    code, out = run(capsys, "init", "--project", "Night Shop", "--prefix", "shop")
+    assert code == 0, out
+    assert roles_config(root)["prefix"] == "shop"
+    assert sorted(path.name for path in (root / ".agents" / "skills").iterdir()) == sorted(
+        f"shop-{role}" for role in CORE_ROLES
+    )
+
+
+def test_an_empty_prefix_given_leaves_the_bare_role_names(capsys, folder):
+    # Empty is a valid prefix, as in the config: the skills are then named after the role alone.
+    root = folder("shop")
+    code, out = run(capsys, "init", "--prefix", "")
+    assert code == 0, out
+    assert roles_config(root)["prefix"] == ""
+    assert (root / ".agents" / "skills" / "architect" / "SKILL.md").is_file()
+
+
+@pytest.mark.parametrize("prefix", ["Not A Prefix", "Shop", "shop-", "-shop", "shop--game", "магазин", "shop\n"])
+def test_a_prefix_the_scaffold_refuses_stops_init_before_anything_is_written(capsys, folder, prefix):
+    root = folder("shop")
+    code, out = run(capsys, "init", f"--prefix={prefix}")  # `=`: argparse would read `-shop` as an option
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert "--prefix" in out["message"]
+    assert all_files(root) == []
+
+
+def test_a_name_and_a_folder_with_no_latin_letters_give_skills_with_no_prefix(capsys, folder):
+    root = folder("Магазин")
+    code, out = run(capsys, "init", "--project", "Город")
+    assert code == 0, out
+    assert roles_config(root)["prefix"] == ""
+    assert (root / ".agents" / "skills" / "architect" / "SKILL.md").is_file()
+
+
+@pytest.mark.parametrize(
+    "name", ["", "   ", "a\nb", "shop\t2", "shop\x7f", "shop" + chr(0x2028) + "two", "shop" + chr(0x2029) + "two"]
+)
+def test_a_project_name_blank_or_not_one_line_stops_init_before_anything_is_written(capsys, folder, name):
+    root = folder("shop")
+    code, out = run(capsys, "init", "--project", name)
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert "--project" in out["message"]
+    assert all_files(root) == []
+
+
+@pytest.mark.parametrize("name", ["true", "Shop #2", 'The "Shop"', "back\\slash", "$project shop"])
+def test_a_project_name_given_reads_back_the_same_everywhere(capsys, folder, name):
+    # The name goes into TOML, YAML front matter and a Template; none of them may read it as another value.
+    root = folder("shop")
+    code, out = run(capsys, "init", "--project", name)
+    assert code == 0, out
+    assert roles_config(root)["project"] == name
+    assert front_matter(root / "docs" / "constitution.md")["project"] == name
+    assert front_matter(root / "docs" / "product" / "prd.md")["product"] == name
+    assert f"# Constitution: {name}\n" in (root / "docs" / "constitution.md").read_text(encoding="utf-8")
 
 
 def put(root, path, text="Notes.\n"):
@@ -393,10 +521,14 @@ def test_outside_git_a_strong_sign_is_found(capsys, tmp_path, monkeypatch):
 
 
 def test_init_names_the_next_step(capsys, project):
-    code, out = run(capsys, "init", "--skills", "skills")
+    code, out = run(capsys, "init", "--skills", "my-skills")
     assert code == 0
-    assert "procedures/role-generation.md" in out["next"]
-    assert "skills" in out["next"]
+    for named in ("procedures/role-generation.md", "my-skills", "docs/constitution.md", "docs/product/prd.md"):
+        assert named in out["next"], named
+    assert "version control" in out["next"]
+    # In this order: the documents the roles are filled from, the roles, then version control and the commit.
+    order = [out["next"].index(named) for named in ("docs/constitution.md", "my-skills", "version control", "commit")]
+    assert order == sorted(order), out["next"]
 
 
 def test_every_laid_down_index_and_the_config_say_what_they_are_for(capsys, project):

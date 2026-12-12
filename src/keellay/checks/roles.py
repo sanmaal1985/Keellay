@@ -12,12 +12,12 @@ from pathlib import Path
 
 from keellay.checks import Finding
 from keellay.checks.artifacts import FrontMatterError, parse_front_matter
-from keellay.checks.markdown import section, without_code_blocks
+from keellay.checks.markdown import fill_markers, section, without_code_blocks
 from keellay.checks.source import Source
 from keellay.method_files import method_dir
 from keellay.paths import Project
 from keellay.roles.contracts import DESCRIPTION_LIMIT, Contract, method_contracts
-from keellay.roles.scaffold import FILL_MARKER, Wanted, references_of
+from keellay.roles.scaffold import Wanted, references_of
 
 CHECK = "roles"
 BODY_LIMIT = 500  # lines; longer content belongs in references/
@@ -108,19 +108,16 @@ def _check_skill(
                 )
             )
 
-    # The scaffold writes a marker at the start of a line; one shown in a code example is not a marker.
-    lines = without_code_blocks(text)
-    for number, line in enumerate(lines, start=1):
-        if line.startswith(FILL_MARKER):
-            marked = line[len(FILL_MARKER) :].split("-->")[0].strip()
-            findings.append(
-                error(
-                    f"the section {marked} still holds its fill marker; replace it with what the marker says the "
-                    "section holds, from its evidence, asking the owner what it says to ask, by "
-                    "procedures/role-generation.md in the method",
-                    number,
-                )
+    for number, marked in fill_markers(text):
+        findings.append(
+            error(
+                f"the section {marked} still holds its fill marker; replace it with what the marker says the "
+                "section holds, from its evidence, asking the owner what it says to ask, by "
+                "procedures/role-generation.md in the method",
+                number,
             )
+        )
+    lines = without_code_blocks(text)
     body = len(lines) - _front_matter_end(lines) - 1
     if body >= BODY_LIMIT:
         findings.append(

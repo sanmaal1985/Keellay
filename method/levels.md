@@ -16,9 +16,9 @@ Each level adds to the one above.
 An existing project usually starts at light and moves up through an ADR.
 
 `keellay init --level <level>` lays a new project down at a level, `standard` when none is given: at every level the
-constitution, the core role skeletons, the PRD and the indexes of changes, ADRs and lessons, and a git `pre-commit`
-hook that runs `keellay check --staged`; from standard also the specs index and a CI workflow that runs the same
-checks on every pull request (see `layout.md`).
+constitution and the PRD, both marked for the owner to fill, the core role skeletons, the indexes of changes, ADRs and
+lessons, and a git `pre-commit` hook that runs `keellay check --staged`; from standard also the specs index and a CI
+workflow that runs the same checks on every pull request (see `layout.md`).
 
 ## Change paths
 

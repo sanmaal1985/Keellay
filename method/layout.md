@@ -37,8 +37,12 @@ docs/
 - **One resolver.** Tools, checks and generated role files find sections only through `keellay paths`; nothing
   hardcodes a path.
 - **A new project.** `keellay init` lays this layout down from the templates in `templates/`: the config with the
-  level, the constitution, the section indexes and the PRD, the `AGENTS.md` line, the skeletons of the core role
-  skills, from level standard a CI workflow, and last a git `pre-commit` hook that runs `keellay check --staged`.
+  level, the project's name and the skills' prefix (`--project`, `--prefix`; by default the name is the folder's and
+  the prefix comes from the name), the constitution, the section indexes and the PRD, the `AGENTS.md` line, the
+  skeletons of the core role skills, from level standard a CI workflow, and last a git `pre-commit` hook that runs
+  `keellay check --staged`. The constitution's Project section and the PRD's Purpose, Users, Non-goals and Areas carry
+  fill markers, as the role skeletons do, so the first commit waits until the owner has described the project;
+  `procedures/role-generation.md` fills them before the roles and ends by asking the owner about version control.
   Agent wiring is planned.
 - **Is the project new?** Before it writes, `keellay init` looks through the files git does not ignore for signs that
   work has already begun, with any agent or none, and rates its confidence. A strong sign rates it `low`: an

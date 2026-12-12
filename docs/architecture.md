@@ -103,11 +103,14 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
 
 - **Greenfield.** A new project gets the default layout, the constitution, the skeletons of the core roles and the
   checks for its level: a git `pre-commit` hook and, from level standard, a CI workflow pinned to the version of
-  Keellay that wrote it. No configuration is needed up front. First `init` looks for signs that work has already
-  begun, with any agent or none, and rates how sure it is that the project is new: sure, it lays the method down;
-  only other Markdown found, it asks for the owner's confirmation; an agent's setup, decision records or Keellay's
-  own paths found, it writes nothing and leaves the project to brownfield, or to the owner, who may start clean. It
-  never deletes or changes what it finds ([layout.md](../method/layout.md)).
+  Keellay that wrote it. No configuration is needed up front; `--project` and `--prefix` name the project and its
+  skills where the folder's name does not. The constitution and the PRD carry fill markers, which the checks report
+  until the owner has described the project, and the role generation procedure fills them first and ends by asking
+  the owner about version control. First `init` looks for signs that work has already begun, with any agent or none,
+  and rates how sure it is that the project is new: sure, it lays the method down; only other Markdown found, it asks
+  for the owner's confirmation; an agent's setup, decision records or Keellay's own paths found, it writes nothing and
+  leaves the project to brownfield, or to the owner, who may start clean. It never deletes or changes what it finds
+  ([layout.md](../method/layout.md)).
 - **Brownfield.** An existing project is analysed first: its structure, agent instructions, existing skills,
   documents, ADRs, tasks, hooks and CI. Keellay detects what it can and asks only about the rest. The result is a
   report with a proposal for every artifact — keep, convert or archive — and for every section — map it in place or

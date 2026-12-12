@@ -25,11 +25,11 @@ nothing is published on PyPI yet. The full table is in [docs/architecture.md](do
 
 What works today:
 
-- **`keellay init`** — lays the method into a new project: the layout, the constitution, the skeletons of the core
-  role skills, a git `pre-commit` hook and, from level standard, a CI workflow. It first looks for signs that work
-  has already begun, with any agent or none: it asks for the owner's confirmation when it finds only other Markdown,
-  and leaves a project with an agent's setup or decision records alone, since `init` for an existing project is not
-  built yet.
+- **`keellay init`** — lays the method into a new project: the layout, the constitution and the PRD marked for the
+  owner to fill, the skeletons of the core role skills, a git `pre-commit` hook and, from level standard, a CI
+  workflow. It first looks for signs that work has already begun, with any agent or none: it asks for the owner's
+  confirmation when it finds only other Markdown, and leaves a project with an agent's setup or decision records
+  alone, since `init` for an existing project is not built yet.
 
 - **The method** — contracts for the four core roles (product owner, architect, developer, manager); formats for the
   constitution, PRD, ideas, changes, specs, deltas, fixes, ADRs and lessons; three levels and three change paths; the
@@ -58,9 +58,11 @@ git init shop && cd shop
 keellay init                # --level light | standard | strict, standard by default
 ```
 
-`init` prints one JSON object; its `next` field says what to do next: an agent fills the role skills by the
-[role generation procedure](method/procedures/role-generation.md), then `keellay check` passes and the first commit
-goes through the hook. The hook runs the `keellay` first on the PATH, so keep it the version that ran `init`; another
+`--project "Night Shop"` names the project where the folder's name does not, and `--prefix shop` the start of the
+role skills' names. `init` prints one JSON object; its `next` field says what to do next: an agent, by the
+[role generation procedure](method/procedures/role-generation.md), fills the constitution and the PRD with the owner,
+then the role skills, and asks the owner about version control; then `keellay check` passes and the first commit goes
+through the hook. The hook runs the `keellay` first on the PATH, so keep it the version that ran `init`; another
 version compares the skills with its own method and reports differences. The CI workflow `init` writes installs
 Keellay at the same tag, so the tag `v0.1.0` must exist on GitHub for it to run.
 
