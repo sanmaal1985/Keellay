@@ -77,5 +77,7 @@ and the `AGENTS.md` line in a new project; the wiring for each agent is planned.
 ## Checked by
 
 `keellay check`: front matter; links resolve; the file exists at the resolved path; the four sections are present;
-`AGENTS.md` links to the constitution. That Rules holds the three rules every role follows is checked by review, not
-by `keellay check`: their wording is the project's own, and a search for keywords would fail honest wordings.
+no fill marker (`<!-- keellay:fill <section>`, which `keellay init` writes in Project) is left at the start of a line
+outside a code example; `AGENTS.md` links to the constitution. That Rules holds the three rules every role follows is
+checked by review, not by `keellay check`: their wording is the project's own, and a search for keywords would fail
+honest wordings.

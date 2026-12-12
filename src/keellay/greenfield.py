@@ -10,6 +10,7 @@ import datetime
 import re
 import stat
 import subprocess
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
@@ -17,11 +18,21 @@ from string import Template
 from keellay import __version__
 from keellay.assessment import Assessment, AssessmentError, assess
 from keellay.paths import CONFIG_FILE, DEFAULT_SECTIONS, default_prefix, load_project, skills_folder
-from keellay.roles.scaffold import MANIFEST_FILE, SUGGESTED_SKILLS, ScaffoldError, scaffold, wanted_roles
+from keellay.roles.scaffold import (
+    MANIFEST_FILE,
+    SUGGESTED_SKILLS,
+    ScaffoldError,
+    scaffold,
+    valid_prefix,
+    wanted_roles,
+)
 
 AGENTS_FILE = "AGENTS.md"
 TEMPLATES = "templates"
 WORKFLOW = ".github/workflows/keellay.yml"
+# The two documents `init` leaves fill markers in, for the owner to fill first.
+CONSTITUTION_FILE = DEFAULT_SECTIONS["constitution"]
+PRD_FILE = f"{DEFAULT_SECTIONS['product']}/prd.md"
 # CI runs the hook's checks from level standard up (levels.md).
 _WORKFLOW_LEVELS = ("standard", "strict")
 # The sections a level lays down; light has no living specs (levels.md).
@@ -81,23 +92,31 @@ class Laid:
 
 
 def init(
-    root: Path, method: Path, level: str, skills_arg: str | None, confirmed: bool = False, in_git: bool = True
+    root: Path,
+    method: Path,
+    level: str,
+    skills_arg: str | None,
+    confirmed: bool = False,
+    in_git: bool = True,
+    project_arg: str | None = None,
+    prefix_arg: str | None = None,
 ) -> Laid:
     """Lay the method into the project at `root` and return what was written."""
     skills = skills_folder(skills_arg) if skills_arg is not None else SUGGESTED_SKILLS
     if skills is None:
         raise InitError(f"skills path {skills_arg!r} must be a folder inside the project, relative to its root")
+    name, prefix = _name_and_prefix(root, project_arg, prefix_arg)
     templates = method / TEMPLATES
     values = {
-        "project": root.name,
+        "project": name,
         # Quoted always: a name like `true`, `123` or `Shop #2` would otherwise be read back as another value.
-        "project_yaml": _quoted(root.name),
+        "project_yaml": _quoted(name),
         "date": datetime.date.today().isoformat(),
         "level": level,
         "skills": skills,
         "skills_toml": _quoted(skills),
-        "prefix_toml": _quoted(default_prefix(root.name)),
-        "project_toml": _quoted(root.name),
+        "prefix_toml": _quoted(prefix),
+        "project_toml": _quoted(name),
     }
     config_text = _render(templates, "config.toml", values)
     project = load_project(root, config_text, config_given=True)
@@ -154,6 +173,34 @@ def init(
         hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         files.append(hook.relative_to(root).as_posix() if hook.is_relative_to(root) else hook.as_posix())
     return Laid(files=sorted(files) + written_skills, skills=skills, assessment=assessment, warnings=warnings)
+
+
+def _name_and_prefix(root: Path, project_arg: str | None, prefix_arg: str | None) -> tuple[str, str]:
+    """The project's name and the skills' prefix: as given, else the name from the folder and the prefix from the name.
+
+    A name with no Latin letters or digits (`Магазин`) gives no prefix, so the folder's name is tried next: an empty
+    prefix is valid, and without this the skills would silently lose it.
+    """
+    if project_arg is None:
+        name = root.name
+    else:
+        name = project_arg.strip()
+        if not name:
+            raise InitError(
+                "--project must name the project; leave it out to use the folder's name. Nothing was written"
+            )
+        # A line break would split the titles and the skills' one-line description, which the roles check then fails;
+        # Zl and Zp are the line and paragraph separators, which split a line as a control character does.
+        if any(unicodedata.category(char) in ("Cc", "Zl", "Zp") for char in name):
+            raise InitError(f"--project {name!r} must be one line with no control characters. Nothing was written")
+    if prefix_arg is None:
+        return name, default_prefix(name) or default_prefix(root.name)
+    if not valid_prefix(prefix_arg):
+        raise InitError(
+            f"--prefix {prefix_arg!r} must be lowercase letters and digits joined by hyphens, or empty. Nothing was "
+            "written"
+        )
+    return name, prefix_arg
 
 
 def _hook_path(root: Path) -> Path:

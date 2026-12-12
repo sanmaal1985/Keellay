@@ -9,10 +9,28 @@ The contracts, the schema of a skill and what the CLI writes are in `contracts/R
 gives the method's folder (`method_dir`). This file is copied into a skill's `references/`, so it names the method's
 files rather than linking to them. The `keellay` CLI must be installed in the project's environment.
 
-After `keellay init`, steps 1 and 2 are done: `init` wrote `skills`, `prefix` and `project` under `[roles]` with its
-defaults and scaffolded the core roles, so start at step 3. Where the owner wants another `prefix` or `project`, do it
-before any project section is filled: set them under `[roles]`, remove the skill folders `init` wrote and
-`.keellay/manifest.json`, and run step 2.
+After `keellay init`, steps 1 and 2 are done: `init` wrote `skills`, `prefix` and `project` under `[roles]`, from its
+`--project` and `--prefix` or its defaults, and scaffolded the core roles; so fill the constitution and the PRD first,
+by the next section, then start at step 3, and end with version control, by the section after step 5. Where the owner
+wants another `prefix` or `project`, do it before any project section is filled: set them under `[roles]`, remove the
+skill folders `init` wrote and `.keellay/manifest.json`, run step 2, and change the name in the front matter and
+title of the constitution and the PRD by hand.
+
+## The constitution and the PRD
+
+`keellay init` leaves fill markers in the constitution's Project section and in the PRD's Purpose, Users, Non-goals
+and Areas, in the form of the skills' markers (step 3), and the `constitution` and `prd` checks report each one left.
+Fill them before the roles: they are what the role skills' sections are filled from, and every idea and change is
+assessed against the PRD.
+
+- Ask the owner in one message what the markers' Ask the owner lines ask, with what the repository shows (a README,
+  build files) as the options and one recommendation where it settles anything. Nothing is guessed: what is the
+  owner's to say stays a question until the owner says it.
+- Replace each whole marker, from `<!-- keellay:fill` to `-->`, with what its Holds line says, in the owner's words.
+  Areas may be one line saying no area is set yet, when the owner has none: the first change that serves an outcome
+  adds its area.
+- A project that has no marker in these files, because they were written by hand or by an earlier `init`, skips this
+  section.
 
 ## Steps
 
@@ -81,6 +99,24 @@ before any project section is filled: set them under `[roles]`, remove the skill
    skills' references hold.
 5. **Hand over for review.** Show the owner the filled sections and the answers they came from. Review reads them
    for what the check cannot: a fact the evidence does not support, and names from another project.
+
+## Version control
+
+Once a new project's roles are handed over, ask the owner about version control, once; not when an instance is added
+or the skills are upgraded. Look first, then ask only what is open, in one message:
+
+- **No git repository** (`git rev-parse --git-dir` fails): propose `git init`.
+- **No hook** (`git rev-parse --git-path hooks/pre-commit` names no file, as after an `init` that ran outside a
+  repository and warned so): propose copying `templates/pre-commit` of the method to that path.
+- **No identity** (`git config user.name` or `git config user.email` is empty): ask for the name and e-mail the
+  commits carry, offering the address the owner's git host keeps private for commits where the owner uses one.
+- **No commit yet** (`git rev-parse HEAD` fails): propose the first commit of everything `init` wrote and the filled
+  files, after `keellay check` passes.
+
+Git is the owner's choice, not the method's. Where the owner does not want it, say what the project goes without: the
+`pre-commit` hook that runs `keellay check` on every commit, the checks of the branch and of the commits after a base
+(`--branch`, `--base`), and the CI workflow; `keellay check` still runs by hand. Write that choice into the
+constitution's Project section, so no later session asks again.
 
 ## Upgrade
 

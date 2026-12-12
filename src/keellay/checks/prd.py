@@ -3,14 +3,15 @@
 An area is a `###` heading under `## Areas`; its lines are top-level list items (`- Status: planned`). The In / Out
 line starts with `In:` (`- In: manual entry. Out: bank import.`). The status is the first word of its line, so a
 dropped area keeps its reason after it. Measure is optional at level light. Archived plans are history and are not
-checked. A project without a PRD file has nothing to check here.
+checked. A project without a PRD file has nothing to check here. A fill marker `init` left in any section is reported
+until the owner's text replaces it.
 """
 
 import re
 
 from keellay.checks import Finding
 from keellay.checks.artifacts import Artifact
-from keellay.checks.markdown import section, without_code_blocks
+from keellay.checks.markdown import fill_markers, marker_message, section, without_code_blocks
 from keellay.checks.source import Source
 from keellay.paths import Project
 
@@ -27,7 +28,9 @@ def check(project: Project, artifacts: list[Artifact], source: Source) -> list[F
     if prd is None:
         return []
     required = ("Outcome", "In", "Status") + (("Measure",) if project.level != "light" else ())
-    areas, findings = _areas(prd, source.read(prd.file), required)
+    text = source.read(prd.file)
+    areas, findings = _areas(prd, text, required)
+    findings += [_finding(prd, number, marker_message("the PRD", marked)) for number, marked in fill_markers(text)]
     for plan in artifacts:
         if plan.kind == "change" and not plan.archived:
             findings += _references(plan, source.read(plan.file), areas)

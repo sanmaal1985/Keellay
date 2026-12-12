@@ -9,7 +9,12 @@ What every agent reads before any work here, so that no agent has to guess who d
 
 ## Project
 
-$project: what it is and its stack, in a few lines, written with the owner. Product: [PRD](product/prd.md).
+<!-- keellay:fill Project
+- Holds: what $project is and its stack, in a few lines.
+- Ask the owner: what the project is, who it is for, and the languages, frameworks and platforms it runs on.
+-->
+
+Product: [PRD](product/prd.md).
 
 ## Owner
 

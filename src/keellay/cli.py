@@ -15,7 +15,7 @@ from keellay import __version__
 from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
 from keellay.checks.work import read_work
-from keellay.greenfield import ExistingProject, InitError, NeedsConfirmation, init
+from keellay.greenfield import CONSTITUTION_FILE, PRD_FILE, ExistingProject, InitError, NeedsConfirmation, init
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, DEFAULT_LEVEL, LEVELS, ConfigError, find_root, load_project
 from keellay.roles.scaffold import SUGGESTED_SKILLS, ScaffoldError, scaffold
@@ -63,7 +63,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
     ),
     ("init",): CommandHelp(
         summary="Lay the method into a new project: the layout, the constitution, the role skeletons, the checks.",
-        description="Lay the method into a new project: .keellay/config.toml with the level, the sections of the "
+        description="Lay the method into a new project: .keellay/config.toml with the level, the project's name and "
+        "the skills' prefix (--project and --prefix; by default the name is the folder's and the prefix comes from the "
+        "name), the sections of the "
         "layout with their indexes, the constitution, the line in AGENTS.md that points to it, the skeletons of the "
         "four core role skills, at levels standard and strict a GitHub Actions workflow, "
         ".github/workflows/keellay.yml, that runs keellay check on every pull request with this version of Keellay, "
@@ -77,8 +79,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "AGENTS.md with text, decision records, a path the layout writes): it writes nothing and reports "
         "not_implemented, since init for an existing project is not built yet; the owner may instead remove what "
         "was found and run it again. init never deletes or changes what it finds.\n\n"
-        "Then fill the role skills by the role generation procedure, procedures/role-generation.md in the method "
-        "(keellay info: method_dir), and run keellay check.",
+        "Then, by the role generation procedure, procedures/role-generation.md in the method (keellay info: "
+        "method_dir): fill the constitution and the PRD with the owner where they carry fill markers, fill the role "
+        "skills, and ask the owner about version control; run keellay check, and commit.",
         fields={
             "command": "init",
             "status": "ok; needs_confirmation at medium confidence; not_implemented at low; error when nothing could "
@@ -89,14 +92,15 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             "files": "the files and skill folders written, relative to the root, the pre-commit hook among them",
             "warnings": "what was left out or may need a hand: the hook outside a git repository; a version of "
             "Keellay with no release tag, which the workflow names",
-            "next": "the next step: fill the role skills in the folder it names",
+            "next": "the next steps: the constitution and the PRD to fill, the role skills in the folder it names, "
+            "the question about version control, then keellay check and the commit",
             "message": "on error, needs_confirmation or not_implemented: what stopped it and what to do",
         },
         exits={
             EXIT_OK: "done",
-            EXIT_CONFIG_ERROR: f"the skills path is not valid, the prefix taken from the folder name is not, a file "
-            f"the assessment reads cannot be read, git cannot list the files, or a file could not be written; or "
-            f"{WRONG_ARGUMENT}",
+            EXIT_CONFIG_ERROR: f"the skills path is not valid, --project is blank or not one line, --prefix is not "
+            f"a valid prefix, a file the assessment reads cannot be read, git cannot list the files, or a file could "
+            f"not be written; or {WRONG_ARGUMENT}",
             EXIT_NOT_IMPLEMENTED: "low confidence: work has already begun, and init for an existing project is not "
             "built yet",
             EXIT_NEEDS_CONFIRMATION: "medium confidence: the owner must confirm, then run init --confirmed",
@@ -394,7 +398,16 @@ def _init(args: argparse.Namespace) -> int:
     command = "init"
     try:
         root = find_root()
-        laid = init(root, method_dir()[0], args.level, args.skills, args.confirmed, is_git_repository(root))
+        laid = init(
+            root,
+            method_dir()[0],
+            args.level,
+            args.skills,
+            args.confirmed,
+            is_git_repository(root),
+            project_arg=args.project,
+            prefix_arg=args.prefix,
+        )
     except (ExistingProject, NeedsConfirmation) as refused:
         low = isinstance(refused, ExistingProject)
         _emit(
@@ -423,9 +436,10 @@ def _init(args: argparse.Namespace) -> int:
             "level": args.level,
             "files": laid.files,
             "warnings": laid.warnings,
-            "next": f"fill the role skills in {laid.skills} by the role generation procedure, "
-            "procedures/role-generation.md in the method (keellay info: method_dir), then run keellay check and "
-            "commit",
+            "next": "by the role generation procedure, procedures/role-generation.md in the method (keellay info: "
+            f"method_dir): fill the constitution, {CONSTITUTION_FILE}, and the PRD, {PRD_FILE}, with the owner "
+            f"where they carry fill markers; fill the role skills in {laid.skills}; ask the owner about version "
+            "control, as the procedure's section Version control says; then run keellay check and commit",
         }
     )
     return EXIT_OK
@@ -454,6 +468,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="The owner has confirmed laying the method down next to the weak signs found; changes nothing when a "
         "strong sign is found.",
+    )
+    init_parser.add_argument(
+        "--project",
+        metavar="NAME",
+        help="The project's name, written into the config, the role skills, the constitution and the PRD; by default "
+        "the name of the project root folder.",
+    )
+    init_parser.add_argument(
+        "--prefix",
+        metavar="PREFIX",
+        help="The prefix of the role skills' names, lowercase letters and digits joined by hyphens, or empty for "
+        "skills named after the role alone; by default taken from the project's name, or from the folder's when the "
+        "name has no Latin letters or digits.",
     )
     commands.add_parser("info", **_parser_args(("info",)))
     commands.add_parser("paths", **_parser_args(("paths",)))

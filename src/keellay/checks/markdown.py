@@ -62,6 +62,30 @@ def section(text: str, title: str) -> Section | None:
     return Section(start + 1, body)
 
 
+# Where `init` or the scaffold left text for the project to write: `<!-- keellay:fill <section>`, then what the section
+# holds and what to ask the owner, then `-->`.
+FILL_MARKER = "<!-- keellay:fill "
+
+
+def fill_markers(text: str) -> list[tuple[int, str]]:
+    """(line, section named) of every fill marker: at the start of a line, since one in a code example is shown, not
+    left."""
+    markers = []
+    for number, line in enumerate(without_code_blocks(text), start=1):
+        if line.startswith(FILL_MARKER):
+            markers.append((number, line[len(FILL_MARKER) :].split("-->")[0].strip()))
+    return markers
+
+
+def marker_message(document: str, marked: str) -> str:
+    """The finding for a fill marker that `init` left in the constitution or the PRD."""
+    return (
+        f"the section {marked} of {document} still holds its fill marker; replace it with what the marker says the "
+        "section holds, written with the owner, by the section The constitution and the PRD of "
+        "procedures/role-generation.md in the method"
+    )
+
+
 def prefix_of(folder: str) -> str:
     """The prefix of the paths inside a folder: `docs/adr/` for `docs/adr`, nothing for the root."""
     folder = folder.strip("/")
