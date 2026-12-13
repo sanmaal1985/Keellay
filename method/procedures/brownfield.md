@@ -32,8 +32,10 @@ Run `keellay inventory` at the project's root. `found` lists what the project ho
   archived. Decisions become ADRs, one per topic (`formats/adr.md`): a decision revised in place gets the History
   entry its revision deserves, and the notes say which ones were revised only where the owner confirms it. Rules in
   an agent's files become the constitution's Rules where the evidence supports them (`formats/constitution.md`,
-  Brownfield). Planned work becomes ideas or changes; lessons learned become lessons. A skill the project wrote
-  becomes an instance of a core role or a project section of one (`procedures/role-generation.md`).
+  Brownfield), and so do working agreements written in notes. What the project is, for whom and why becomes the PRD.
+  Planned work becomes ideas or changes, keeping the numbers the project already gave it (task 3 becomes change 3);
+  lessons learned become lessons. A skill the project wrote becomes an instance of a core role or a project section
+  of one (`procedures/role-generation.md`).
 - **Archive**: it no longer guides the work. It moves out of the agents' way, to where the owner says, and is never
   deleted without the owner's yes.
 
@@ -48,7 +50,9 @@ standard), one of:
 What the inventory cannot judge is the agent's to read:
 
 - **Each `markdown` item by its content.** A file of tasks, a plan, a handoff note or decisions written as notes looks
-  like any note to the inventory; open it and give it the verdict of what it holds.
+  like any note to the inventory; open it and give it the verdict of what it holds. One file may hold several kinds:
+  a handoff note with decisions, agreements, the state of work and the story of the project gets a verdict per part,
+  and what is left once the rest is converted is kept or archived.
 - **An agent's settings for hooks.** Claude Code keeps its hooks in `.claude/settings.json`, listed only as the
   `.claude` folder; other agents keep theirs in their own folders. A hook there may already do what a check of the
   method does, or conflict with one.
