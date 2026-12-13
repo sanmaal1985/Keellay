@@ -33,7 +33,8 @@ Run `keellay inventory` at the project's root. `found` lists what the project ho
   entry its revision deserves, and the notes say which ones were revised only where the owner confirms it. Rules in
   an agent's files become the constitution's Rules where the evidence supports them (`formats/constitution.md`,
   Brownfield), and so do working agreements written in notes. What the project is, for whom and why becomes the PRD.
-  Planned work becomes ideas or changes, keeping the numbers the project already gave it (task 3 becomes change 3);
+  Planned work becomes ideas or changes, keeping the numbers the project already gave it (task 3 becomes change 3),
+  and where the owner wants the project's own prefixes kept (`ADR-`), `[numbers]` in the config sets them (`layout.md`);
   lessons learned become lessons. A skill the project wrote becomes an instance of a core role or a project section
   of one (`procedures/role-generation.md`).
 - **Archive**: it no longer guides the work. It moves out of the agents' way, to where the owner says, and is never
@@ -43,7 +44,9 @@ And for each section of the target (`constitution`, `product`, `changes`, `adr`,
 standard), one of:
 
 - **Map it in place**: the project already keeps that kind of artifact in a folder; `.keellay/config.toml` maps the
-  section to it (`[sections]`, `adr = "docs/decisions"`), and its index is added there.
+  section to it (`[sections]`, `adr = "docs/decisions"`), and its index is added there. An index the project already
+  keeps under another name (`index.md`) converts into the method's, so the section has one, and whatever names the
+  old one (an agent's file, a hook) is pointed to the new.
 - **Move it to the default**: the section goes to its default path (`layout.md`), and what converts into it is
   written there.
 
@@ -52,7 +55,8 @@ What the inventory cannot judge is the agent's to read:
 - **Each `markdown` item by its content.** A file of tasks, a plan, a handoff note or decisions written as notes looks
   like any note to the inventory; open it and give it the verdict of what it holds. One file may hold several kinds:
   a handoff note with decisions, agreements, the state of work and the story of the project gets a verdict per part,
-  and what is left once the rest is converted is kept or archived.
+  and what is left once the rest is converted is kept or archived. A folder of files alike (one task or one retro
+  entry per file) is read through its index and a few of its files, and gets one verdict for all of them.
 - **An agent's settings for hooks.** Claude Code keeps its hooks in `.claude/settings.json`, listed only as the
   `.claude` folder; other agents keep theirs in their own folders. A hook there may already do what a check of the
   method does, or conflict with one.
