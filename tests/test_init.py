@@ -9,8 +9,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from keellay.cli import EXIT_CONFIG_ERROR, EXIT_NEEDS_CONFIRMATION, EXIT_NOT_IMPLEMENTED, main
+from keellay.cli import EXIT_CONFIG_ERROR, EXIT_EXISTING_PROJECT, EXIT_NEEDS_CONFIRMATION, main
 from keellay.greenfield import _quoted
+from keellay.method_files import method_dir
 
 SECTION_INDEXES = ["docs/product", "docs/specs", "docs/changes", "docs/adr", "docs/lessons"]
 CORE_ROLES = ["product-owner", "architect", "developer", "manager"]
@@ -401,9 +402,9 @@ def test_each_strong_sign_rates_the_project_low(capsys, project, path, named):
     put(project, path)
     before = all_files(project)
     code, out = run(capsys, "init", "--confirmed")
-    assert code == EXIT_NOT_IMPLEMENTED
+    assert code == EXIT_EXISTING_PROJECT
     assert out["command"] == "init"
-    assert out["status"] == "not_implemented"
+    assert out["status"] == "existing_project"
     assert out["confidence"] == "low"
     assert {"path": named, "strength": "strong"}.items() <= next(
         sign for sign in out["found"] if sign["path"] == named
@@ -412,11 +413,23 @@ def test_each_strong_sign_rates_the_project_low(capsys, project, path, named):
     assert all_files(project) == before
 
 
+def test_an_existing_project_is_pointed_to_the_inventory(capsys, project):
+    put(project, "docs/adr/0001-database.md")
+    code, out = run(capsys, "init")
+    assert code == EXIT_EXISTING_PROJECT
+    assert out["status"] == "existing_project"
+    assert "keellay inventory" in out["next"]
+    assert "procedures/brownfield.md" in out["next"]
+    # The procedure `next` names ships with the method the CLI reads.
+    assert (method_dir()[0] / "procedures" / "brownfield.md").is_file()
+    assert all_files(project) == ["docs", "docs/adr", "docs/adr/0001-database.md"]
+
+
 def test_an_empty_folder_of_the_layout_is_a_strong_sign(capsys, project):
     # git lists no empty folder, but init would write into it.
     (project / "docs" / "adr").mkdir(parents=True)
     code, out = run(capsys, "init")
-    assert code == EXIT_NOT_IMPLEMENTED
+    assert code == EXIT_EXISTING_PROJECT
     assert [sign["path"] for sign in out["found"]] == ["docs/adr"]
 
 
@@ -452,7 +465,7 @@ def test_confirmed_does_not_pass_a_strong_sign(capsys, project):
     put(project, "docs/notes.md")
     put(project, "CLAUDE.md")
     code, out = run(capsys, "init", "--confirmed")
-    assert code == EXIT_NOT_IMPLEMENTED
+    assert code == EXIT_EXISTING_PROJECT
     assert out["confidence"] == "low"
     assert {sign["path"]: sign["strength"] for sign in out["found"]} == {"CLAUDE.md": "strong", "docs/notes.md": "weak"}
 
@@ -516,7 +529,7 @@ def test_outside_git_a_strong_sign_is_found(capsys, tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     monkeypatch.chdir(root)
     code, out = run(capsys, "init")
-    assert code == EXIT_NOT_IMPLEMENTED
+    assert code == EXIT_EXISTING_PROJECT
     assert out["found"][0]["path"] == "CLAUDE.md"
 
 

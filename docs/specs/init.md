@@ -10,8 +10,8 @@ constitution and the line of `AGENTS.md` that points to it, the skeletons of the
 `keellay check` and, from level standard, a CI workflow that runs the same checks. It asks nothing up front. Before it
 writes, it looks for signs that work in the project has already begun, with agents or without, and rates how sure it
 is that the project is new: it lays the method down when it is sure, asks for the owner's confirmation when it finds
-only weak signs, and leaves a project with strong signs to brownfield, which it does not lay down yet (REQ-cli-005).
-`init` never deletes or changes what it finds.
+only weak signs, and leaves a project with strong signs to brownfield, which the agent carries out with
+`keellay inventory` and the brownfield procedure (REQ-cli-005). `init` never deletes or changes what it finds.
 
 ## Requirements
 

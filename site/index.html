@@ -194,13 +194,15 @@ footer .links a:last-child{margin-right:0}
           <li>Formats for the constitution, PRD, ideas, changes, specs, deltas, fixes, ADRs and lessons</li>
           <li>Three levels and three change paths</li>
           <li>The procedure an agent follows to fill a project's role skills</li>
+          <li>The procedure an agent follows to move an existing project onto the method, with the owner's yes</li>
         </ul>
       </div>
       <div class="card">
         <span class="tag" style="color:#B9401A">built</span>
         <h3>The CLI</h3>
         <ul>
-          <li><code>keellay init</code> lays the method into a new project — layout, a constitution and a PRD for the owner to fill, role skeletons, a git hook and CI — and leaves a project where work has already begun alone</li>
+          <li><code>keellay init</code> lays the method into a new project — layout, a constitution and a PRD for the owner to fill, role skeletons, a git hook and CI — and leaves a project where work has already begun to brownfield</li>
+          <li><code>keellay inventory</code> lists what an existing project holds and what the method expects of it, with what is missing, and writes nothing</li>
           <li><code>keellay roles scaffold</code> writes a project's role skills from the contracts for an agent to fill</li>
           <li><code>keellay roles upgrade</code> brings them to the current contracts, keeping what the project filled in</li>
           <li><code>keellay check</code> checks artifacts, links, the rules inside them, the branch, fix commits, edits of accepted ADRs and the role skills, for git hooks and CI</li>
@@ -211,7 +213,6 @@ footer .links a:last-child{margin-right:0}
         <span class="tag" style="color:#E8572A">not yet</span>
         <h3>Next</h3>
         <ul>
-          <li><code>keellay init</code> for existing projects</li>
           <li>Wiring for Claude Code and agents that read <code>AGENTS.md</code></li>
           <li>A release on PyPI</li>
         </ul>
@@ -250,7 +251,7 @@ footer .links a:last-child{margin-right:0}
       <div class="card hull">
         <span class="tag" style="color:#7FB2E5">brownfield</span>
         <h3>An existing project</h3>
-        <p>Is analysed first: structure, agent instructions, skills, documents, hooks and CI. Keellay proposes keep, convert or archive for each artifact. Nothing is written before the owner's yes.</p>
+        <p>Is analysed first: agent instructions, skills, documents, decisions, hooks and CI. Keellay lists what is there and what is missing; the agent proposes keep, convert or archive for each artifact. Nothing is written before the owner's yes.</p>
       </div>
     </div>
   </section>

@@ -6,8 +6,7 @@ prefix: cli
 # CLI
 
 The `keellay` command: how it reports its version, the shape of its output, what its help says, the `info` command
-and the commands that exist in the interface but are not built yet. What each command does once built is specified
-with it.
+and what `init` answers in a project where work has already begun. What each command does is specified with it.
 
 ## Requirements
 

@@ -2,7 +2,8 @@
 
 First it assesses the project (`assessment.py`): it lays the method down when it is sure the project is new, asks for
 the owner's confirmation when it finds only weak signs of work already begun, and leaves a project with strong signs
-to brownfield, which is not built yet. Everything is checked before the first file is written, so a refusal leaves the
+to the agent, by the brownfield procedure and `keellay inventory`: moving a project is a judgment no command makes for
+the agent. Everything is checked before the first file is written, so a refusal leaves the
 project as it was, and nothing `init` finds is ever deleted or changed.
 """
 
@@ -56,15 +57,15 @@ class InitError(Exception):
 
 
 class ExistingProject(Exception):
-    """A strong sign that work has already begun: the project is brownfield, which `init` does not lay down yet."""
+    """A strong sign that work has already begun: the project is moved onto the method by the agent, not by `init`."""
 
     def __init__(self, assessment: Assessment) -> None:
         strong = [sign.path for sign in assessment.found if sign.strength == "strong"]
         super().__init__(
-            f"work in this project has already begun: {', '.join(strong)}. keellay init for an existing project, "
-            "which proposes to keep, convert or move what is there, is not built yet. If the owner wants to start "
-            "clean instead, remove what was found, with the owner's yes, and run keellay init again. Nothing was "
-            "written"
+            f"work in this project has already begun: {', '.join(strong)}. keellay init lays the method down only in "
+            "a new project; an existing one is moved onto it by the agent, with the owner's yes, as next says. If the "
+            "owner wants to start clean instead, remove what was found, with the owner's yes, and run keellay init "
+            "again. Nothing was written"
         )
         self.assessment = assessment
 

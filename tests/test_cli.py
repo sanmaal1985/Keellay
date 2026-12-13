@@ -187,7 +187,7 @@ def test_every_run_gives_the_status_its_state_expects(run_in):
     assert run_in("scaffolded", ["roles", "upgrade"])[1]["unchanged"]
     assert run_in("empty", ["init"])[0] == 0
     assert run_in("empty", ["init", "--skills", "../outside"])[1]["status"] == "error"
-    assert run_in("no sections", ["init"])[1]["status"] == "not_implemented"
+    assert run_in("no sections", ["init"])[1]["status"] == "existing_project"
 
 
 def leaf(description, fields=(), exits=()):

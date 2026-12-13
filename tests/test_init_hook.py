@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from keellay.checks.markdown import FILL_MARKER
-from keellay.cli import EXIT_NOT_IMPLEMENTED, main
+from keellay.cli import EXIT_EXISTING_PROJECT, main
 
 IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
 
@@ -145,7 +145,7 @@ def test_a_hook_already_there_is_a_strong_sign(capsys, project):
     hook = project / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\nmake lint\n", encoding="utf-8")
     code, out = run(capsys, "init", "--confirmed")
-    assert code == EXIT_NOT_IMPLEMENTED
+    assert code == EXIT_EXISTING_PROJECT
     assert out["confidence"] == "low"
     assert [sign["path"] for sign in out["found"]] == [".git/hooks/pre-commit"]
     assert hook.read_text(encoding="utf-8") == "#!/bin/sh\nmake lint\n"

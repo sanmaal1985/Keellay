@@ -27,9 +27,14 @@ from keellay.roles.upgrade import upgrade
 EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_CONFIG_ERROR = 2
-EXIT_NOT_IMPLEMENTED = 3
+EXIT_EXISTING_PROJECT = 3
 EXIT_NEEDS_CONFIRMATION = 4
 
+EXISTING_PROJECT_NEXT = (
+    "run keellay inventory for what the project holds and what the method expects of it, then follow the brownfield "
+    "procedure, procedures/brownfield.md in the method (keellay info: method_dir): give each artifact a verdict, "
+    "show it to the owner and move the project only after the owner's yes"
+)
 WRONG_ARGUMENT = "a wrong argument: the usage goes to standard error, with no JSON"
 
 
@@ -52,14 +57,15 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "checks a project's artifacts against it and writes the project's role skills.",
         fields={
             "command": "the command's name, as typed: check, roles upgrade",
-            "status": "ok, or what went wrong: failed, error, not_implemented, needs_confirmation",
+            "status": "ok, or what went wrong: failed, error, existing_project, needs_confirmation",
         },
         exits={
             EXIT_OK: "done",
             EXIT_FINDINGS: "done, with findings that fail the command",
             EXIT_CONFIG_ERROR: "the command could not run: an error in the config, the project or the arguments; "
             "a wrong argument prints the usage to standard error and no JSON",
-            EXIT_NOT_IMPLEMENTED: "what was asked is not built yet: init in a project where work has already begun",
+            EXIT_EXISTING_PROJECT: "nothing was done: init in a project where work has already begun, which the agent "
+            "moves onto the method by the brownfield procedure instead",
             EXIT_NEEDS_CONFIRMATION: "nothing was done: the owner must confirm first, then the command runs again "
             "with the flag its message names",
         },
@@ -80,14 +86,16 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "Markdown): it writes nothing and reports needs_confirmation; ask the owner, and on a yes run it again with "
         "--confirmed, which leaves those files as they are. low, a strong sign (an agent's files or folders, an "
         "AGENTS.md with text, decision records, a path the layout writes): it writes nothing and reports "
-        "not_implemented, since init for an existing project is not built yet; the owner may instead remove what "
-        "was found and run it again. init never deletes or changes what it finds.\n\n"
+        "existing_project: init lays the method down only in a new project, and next names keellay inventory and the "
+        "brownfield procedure, procedures/brownfield.md in the method, by which the agent moves the project onto the "
+        "method with the owner's yes; the owner may instead remove what was found and run it again. init never "
+        "deletes or changes what it finds.\n\n"
         "Then, by the role generation procedure, procedures/role-generation.md in the method (keellay info: "
         "method_dir): fill the constitution and the PRD with the owner where they carry fill markers, fill the role "
         "skills, and ask the owner about version control; run keellay check, and commit.",
         fields={
             "command": "init",
-            "status": "ok; needs_confirmation at medium confidence; not_implemented at low; error when nothing could "
+            "status": "ok; needs_confirmation at medium confidence; existing_project at low; error when nothing could "
             "be written",
             "confidence": "high, medium or low: how sure init is that the project is new",
             "found": "the signs of work already begun; each has path, strength (strong or weak) and what",
@@ -95,17 +103,18 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             "files": "the files and skill folders written, relative to the root, the pre-commit hook among them",
             "warnings": "what was left out or may need a hand: the hook outside a git repository; a version of "
             "Keellay with no release tag, which the workflow names",
-            "next": "the next steps: the constitution and the PRD to fill, the role skills in the folder it names, "
-            "the question about version control, then keellay check and the commit",
-            "message": "on error, needs_confirmation or not_implemented: what stopped it and what to do",
+            "next": "the next steps: at ok, the constitution and the PRD to fill, the role skills in the folder it "
+            "names, the question about version control, then keellay check and the commit; at existing_project, "
+            "keellay inventory and the brownfield procedure",
+            "message": "on error, needs_confirmation or existing_project: what stopped it and what to do",
         },
         exits={
             EXIT_OK: "done",
             EXIT_CONFIG_ERROR: f"the skills path is not valid, --project is blank or not one line, --prefix is not "
             f"a valid prefix, a file the assessment reads cannot be read, git cannot list the files, or a file could "
             f"not be written; or {WRONG_ARGUMENT}",
-            EXIT_NOT_IMPLEMENTED: "low confidence: work has already begun, and init for an existing project is not "
-            "built yet",
+            EXIT_EXISTING_PROJECT: "low confidence: work has already begun, and the agent moves the project onto the "
+            "method by the brownfield procedure, as next says",
             EXIT_NEEDS_CONFIRMATION: "medium confidence: the owner must confirm, then run init --confirmed",
         },
     ),
@@ -491,13 +500,14 @@ def _init(args: argparse.Namespace) -> int:
         _emit(
             {
                 "command": command,
-                "status": "not_implemented" if low else "needs_confirmation",
+                "status": "existing_project" if low else "needs_confirmation",
                 "confidence": refused.assessment.confidence,
                 "found": [sign.to_json() for sign in refused.assessment.found],
                 "message": str(refused),
+                **({"next": EXISTING_PROJECT_NEXT} if low else {}),
             }
         )
-        return EXIT_NOT_IMPLEMENTED if low else EXIT_NEEDS_CONFIRMATION
+        return EXIT_EXISTING_PROJECT if low else EXIT_NEEDS_CONFIRMATION
     except (ConfigError, InitError) as problem:
         _emit({"command": command, "status": "error", "message": str(problem)})
         return EXIT_CONFIG_ERROR
