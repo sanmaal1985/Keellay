@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from keellay import __version__
-from keellay.cli import EXIT_NOT_IMPLEMENTED, main
+from keellay.cli import EXIT_EXISTING_PROJECT, main
 
 WORKFLOW = ".github/workflows/keellay.yml"
 
@@ -77,6 +77,6 @@ def test_a_workflow_already_there_is_a_strong_sign(capsys, project):
     (project / ".github" / "workflows").mkdir(parents=True)
     (project / WORKFLOW).write_text("name: ours\n", encoding="utf-8")
     code, out = run(capsys, "init")
-    assert code == EXIT_NOT_IMPLEMENTED
+    assert code == EXIT_EXISTING_PROJECT
     assert WORKFLOW in [sign["path"] for sign in out["found"] if sign["strength"] == "strong"]
     assert (project / WORKFLOW).read_text(encoding="utf-8") == "name: ours\n"

@@ -13,8 +13,9 @@ artifact formats, gates and the rules that hold them together — and on `init` 
 it: role skills generated for the project's stack and needs, documents, indexes and checks.
 
 - **Greenfield** — an empty project gets the method laid down from scratch.
-- **Brownfield** — an existing project is analysed first (its structure, existing skills, agent instructions and
-  documents), and Keellay proposes how to move it onto the method instead of overwriting what is there.
+- **Brownfield** — an existing project is analysed first: Keellay lists what it holds (existing skills, agent
+  instructions, documents, decisions, hooks, CI) and what the method expects of it, and the agent proposes to the
+  owner how to move it onto the method instead of overwriting what is there.
 
 How the parts fit together and how a project runs on Keellay: [docs/architecture.md](docs/architecture.md).
 
@@ -29,7 +30,12 @@ What works today:
   owner to fill, the skeletons of the core role skills, a git `pre-commit` hook and, from level standard, a CI
   workflow. It first looks for signs that work has already begun, with any agent or none: it asks for the owner's
   confirmation when it finds only other Markdown, and leaves a project with an agent's setup or decision records
-  alone, since `init` for an existing project is not built yet.
+  to the brownfield procedure.
+- **`keellay inventory`** — for an existing project: lists what it holds that a process lives in (an agent's
+  instructions and skills, decision records, another spec-driven tool's files, hooks, CI, other Markdown) and what
+  the method expects of it at its level, with what is missing. It writes nothing; the agent gives each artifact a
+  verdict, keep, convert or archive, shows it to the owner and moves the project after the owner's yes, by the
+  brownfield procedure.
 
 - **The method** — contracts for the four core roles (product owner, architect, developer, manager); formats for the
   constitution, PRD, ideas, changes, specs, deltas, fixes, ADRs and lessons; three levels and three change paths; the
@@ -44,8 +50,7 @@ What works today:
 - **`keellay paths`** and **`keellay info`** — where a project's artifacts live and how it numbers them, and the
   version and where the method files are.
 
-Not yet: `keellay init` for existing projects, wiring for Claude Code and agents that read `AGENTS.md`, and a release
-on PyPI.
+Not yet: wiring for Claude Code and agents that read `AGENTS.md`, and a release on PyPI.
 
 ## Start a new project
 
@@ -68,7 +73,22 @@ Keellay at the same tag, so the tag `v0.1.0` must exist on GitHub for it to run.
 
 A folder that already has other Markdown files gets `needs_confirmation` (exit 4) and nothing is written; after the
 owner agrees, `keellay init --confirmed` lays the method down next to them. A folder that already has an agent setup
-or decision records gets `not_implemented` (exit 3): `init` for existing projects is not built yet.
+or decision records gets `existing_project` (exit 3) and nothing is written: see the next section.
+
+## Move an existing project
+
+Keellay gives the verdict and the target; the agent moves the project, with the owner's yes. In the project:
+
+```
+keellay inventory
+```
+
+lists what the project holds, by kind, and the parts of the method its level expects, with `missing`. The agent
+follows `procedures/brownfield.md` of the method (`keellay info` gives its folder): it gives each artifact a verdict
+(keep, convert or archive) and each section a place (mapped in place in `.keellay/config.toml`, or moved to the
+default), shows the owner the verdict, and after the owner's yes moves the project with the commands that exist,
+running `keellay inventory` again until nothing is missing and `keellay check` passes. An existing project starts at
+level light; living specs start empty and grow with each change.
 
 ## Repository layout
 

@@ -2,21 +2,22 @@
 
 First it assesses the project (`assessment.py`): it lays the method down when it is sure the project is new, asks for
 the owner's confirmation when it finds only weak signs of work already begun, and leaves a project with strong signs
-to brownfield, which is not built yet. Everything is checked before the first file is written, so a refusal leaves the
+to the agent, by the brownfield procedure and `keellay inventory`: moving a project is a judgment no command makes for
+the agent. Everything is checked before the first file is written, so a refusal leaves the
 project as it was, and nothing `init` finds is ever deleted or changed.
 """
 
 import datetime
 import re
 import stat
-import subprocess
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
 from keellay import __version__
-from keellay.assessment import Assessment, AssessmentError, assess
+from keellay.assessment import Assessment, assess
+from keellay.listing import ListingError, hooks_folder
 from keellay.paths import CONFIG_FILE, DEFAULT_SECTIONS, default_prefix, load_project, skills_folder
 from keellay.roles.scaffold import (
     MANIFEST_FILE,
@@ -56,15 +57,15 @@ class InitError(Exception):
 
 
 class ExistingProject(Exception):
-    """A strong sign that work has already begun: the project is brownfield, which `init` does not lay down yet."""
+    """A strong sign that work has already begun: the project is moved onto the method by the agent, not by `init`."""
 
     def __init__(self, assessment: Assessment) -> None:
         strong = [sign.path for sign in assessment.found if sign.strength == "strong"]
         super().__init__(
-            f"work in this project has already begun: {', '.join(strong)}. keellay init for an existing project, "
-            "which proposes to keep, convert or move what is there, is not built yet. If the owner wants to start "
-            "clean instead, remove what was found, with the owner's yes, and run keellay init again. Nothing was "
-            "written"
+            f"work in this project has already begun: {', '.join(strong)}. keellay init lays the method down only in "
+            "a new project; an existing one is moved onto it by the agent, with the owner's yes, as next says. If the "
+            "owner wants to start clean instead, remove what was found, with the owner's yes, and run keellay init "
+            "again. Nothing was written"
         )
         self.assessment = assessment
 
@@ -122,11 +123,11 @@ def init(
     project = load_project(root, config_text, config_given=True)
     skill_folders = [f"{skills}/{item.name(project.roles.prefix)}" for item in wanted_roles([])]
 
-    hook = _hook_path(root) if in_git else None
     try:
+        hook = hooks_folder(root) / "pre-commit" if in_git else None
         assessment = assess(root, in_git, _layout_paths(level, skill_folders), hook)
-    except AssessmentError as error:
-        raise InitError(str(error)) from error
+    except ListingError as error:
+        raise InitError(f"{error}. Nothing was written") from error
     if assessment.confidence == "low":
         raise ExistingProject(assessment)
     if assessment.confidence == "medium" and not confirmed:
@@ -201,16 +202,6 @@ def _name_and_prefix(root: Path, project_arg: str | None, prefix_arg: str | None
             "written"
         )
     return name, prefix_arg
-
-
-def _hook_path(root: Path) -> Path:
-    """Where git runs the `pre-commit` hook from: `.git/hooks`, or the folder `core.hooksPath` names."""
-    found = subprocess.run(
-        ["git", "rev-parse", "--git-path", "hooks/pre-commit"], cwd=root, capture_output=True, text=True, check=False
-    )
-    if found.returncode != 0:
-        raise InitError(f"git could not tell where the hooks go: {found.stderr.strip()}. Nothing was written")
-    return (root / found.stdout.strip()).resolve()
 
 
 def _planned_files(level: str) -> dict[str, str]:

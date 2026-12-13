@@ -115,6 +115,7 @@ NO_SECTIONS = "[sections]\n" + "".join(
 # its error.
 RUNS: dict[tuple[str, ...], list[tuple[str, list[str]]]] = {
     ("info",): [("empty", ["info"])],
+    ("inventory",): [("empty", ["inventory"]), ("bad config", ["inventory"])],
     ("paths",): [("empty", ["paths"]), ("bad config", ["paths"])],
     ("check",): [
         ("no sections", ["check"]),
@@ -179,13 +180,14 @@ def test_every_command_describes_itself(capsys, run_in):
 def test_every_run_gives_the_status_its_state_expects(run_in):
     # The runs above are worth something only if each reaches the output it stands for: an error, findings, an upgrade.
     assert run_in("bad config", ["paths"])[1]["status"] == "error"
+    assert run_in("bad config", ["inventory"])[1]["status"] == "error"
     assert run_in("no sections", ["check"]) == (0, {"command": "check", "status": "ok", "findings": []})
     assert run_in("empty", ["check"])[0] == 1
     assert run_in("empty", ["roles", "upgrade"])[1].keys() >= {"message"}
     assert run_in("scaffolded", ["roles", "upgrade"])[1]["unchanged"]
     assert run_in("empty", ["init"])[0] == 0
     assert run_in("empty", ["init", "--skills", "../outside"])[1]["status"] == "error"
-    assert run_in("no sections", ["init"])[1]["status"] == "not_implemented"
+    assert run_in("no sections", ["init"])[1]["status"] == "existing_project"
 
 
 def leaf(description, fields=(), exits=()):

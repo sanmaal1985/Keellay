@@ -51,13 +51,16 @@ docs/
   a `.mdc` file, an `adr` or `decisions` folder that holds Markdown, a `pre-commit` hook, or a path this layout writes.
   Any other Markdown but `README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` is a weak sign and rates it
   `medium`; nothing rates it `high`. At `high` it lays the method down; at `medium` it writes nothing until the owner
-  confirms (`--confirmed`), and then leaves those files as they are; at `low` it writes nothing and leaves the project
-  to brownfield, or to the owner, who may remove what was found and start clean. It never deletes or changes what it
-  finds. Its limits: the agent folders are a closed list, so another agent's folder counts only through the Markdown
-  in it; and everything git does not ignore is looked through, so an untracked `node_modules` in a repository without
-  a `.gitignore` is too.
-- **Brownfield** (planned). `keellay init` for an existing project will analyse it and propose, per section, to map
-  it in place or move it to the default. Nothing is written before the owner's yes.
+  confirms (`--confirmed`), and then leaves those files as they are; at `low` it writes nothing, reports
+  `existing_project` and leaves the project to brownfield, or to the owner, who may remove what was found and start
+  clean. It never deletes or changes what it finds. Its limits: the agent folders are a closed list, so another
+  agent's folder counts only through the Markdown in it; and everything git does not ignore is looked through, so an
+  untracked `node_modules` in a repository without a `.gitignore` is too.
+- **An existing project** (brownfield). `keellay inventory` lists what it holds, by kind, and the parts of this layout
+  its level expects (`target`), each at the path the config gives it, with what is `missing`; it writes nothing.
+  `procedures/brownfield.md` takes the agent from there: a verdict for every artifact (keep, convert or archive) and
+  every section (mapped in place or moved to the default), the owner's yes before anything is written, then the move,
+  until nothing is missing and `keellay check` passes. No command carries the move out.
 - **Role settings** under `[roles]`: `skills`, the folder the role skills go to, relative to the root, set once when
   they are first scaffolded (`keellay roles scaffold --skills <path>` records it; `.agents/skills` is the folder
   several agents read); `prefix`, the start of each skill's name (`shop-architect`), by default the root folder's name

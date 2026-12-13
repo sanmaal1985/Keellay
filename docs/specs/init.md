@@ -10,8 +10,8 @@ constitution and the line of `AGENTS.md` that points to it, the skeletons of the
 `keellay check` and, from level standard, a CI workflow that runs the same checks. It asks nothing up front. Before it
 writes, it looks for signs that work in the project has already begun, with agents or without, and rates how sure it
 is that the project is new: it lays the method down when it is sure, asks for the owner's confirmation when it finds
-only weak signs, and leaves a project with strong signs to brownfield, which it does not lay down yet (REQ-cli-005).
-`init` never deletes or changes what it finds.
+only weak signs, and leaves a project with strong signs to brownfield, which the agent carries out with
+`keellay inventory` and the brownfield procedure (REQ-cli-005). `init` never deletes or changes what it finds.
 
 ## Requirements
 
@@ -184,7 +184,7 @@ layout would write (`.keellay`, the constitution, a section); and a `pre-commit`
 any other Markdown file except `README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` (names in any case).
 A tracked file deleted from disk is not a sign; if git cannot list the files, or a folder or a file the CLI must
 look into cannot be read, the CLI shall write nothing, report status `error` and exit with code 2.
-The output of `init` at status `ok`, `needs_confirmation` and `not_implemented` carries `confidence` and `found`, the
+The output of `init` at status `ok`, `needs_confirmation` and `existing_project` carries `confidence` and `found`, the
 signs with their path, `strong` or `weak`, and what each one is.
 
 Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,

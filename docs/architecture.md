@@ -43,7 +43,7 @@ Plain Markdown that any agent can read:
 - [levels.md](../method/levels.md) — how much ceremony a project and a single change get;
 - [contracts/](../method/contracts/) — what each role skill must contain, independent of any project;
 - [formats/](../method/formats/) — the artifact formats: change, living spec, delta, bugfix, ADR, lesson and more;
-- [procedures/](../method/procedures/) — step-by-step instructions for agents: role generation, brownfield analysis,
+- [procedures/](../method/procedures/) — step-by-step instructions for agents: role generation, brownfield,
   closing a change.
 
 ### The CLI — [src/keellay/](../src/keellay/)
@@ -108,15 +108,19 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
   until the owner has described the project, and the role generation procedure fills them first and ends by asking
   the owner about version control. First `init` looks for signs that work has already begun, with any agent or none,
   and rates how sure it is that the project is new: sure, it lays the method down; only other Markdown found, it asks
-  for the owner's confirmation; an agent's setup, decision records or Keellay's own paths found, it writes nothing and
-  leaves the project to brownfield, or to the owner, who may start clean. It never deletes or changes what it finds
-  ([layout.md](../method/layout.md)).
-- **Brownfield.** An existing project is analysed first: its structure, agent instructions, existing skills,
-  documents, ADRs, tasks, hooks and CI. Keellay detects what it can and asks only about the rest. The result is a
-  report with a proposal for every artifact — keep, convert or archive — and for every section — map it in place or
-  move it to the default. **Nothing is written before the owner's yes.** Living specs start empty: a capability's spec
-  appears with the first change that touches it, from the standard level up. An existing project usually starts at the
-  light level and moves up through an ADR.
+  for the owner's confirmation; an agent's setup, decision records or Keellay's own paths found, it writes nothing,
+  reports `existing_project` and points to brownfield, or to the owner, who may start clean. It never deletes or
+  changes what it finds ([layout.md](../method/layout.md)).
+- **Brownfield.** Keellay gives the verdict and the target; the agent moves the project. `keellay inventory` lists
+  what an existing project holds that a process lives in — agent instructions, skills, decision records, another
+  spec-driven tool's files, hooks, CI, other Markdown — and what the method expects at its level, with what is
+  missing; it reads no code and writes nothing. By [procedures/brownfield.md](../method/procedures/brownfield.md) the
+  agent gives every artifact a verdict — keep, convert or archive — and every section a place — mapped in place or
+  moved to the default — and shows it to the owner. **Nothing is written before the owner's yes.** The agent then
+  moves the project with the commands that exist, until `keellay inventory` misses nothing, `keellay check`
+  passes and every item of the approved verdict is carried out. Living specs start empty: a capability's spec
+  appears with the first change that touches it, from the standard level up. An existing project usually starts at
+  the light level and moves up through an ADR.
 
 ### Role skills: rendered, filled, checked
 
@@ -189,11 +193,11 @@ mechanism holds where a reminder depends on the next session reading it.
 | Method: layout, levels | decided |
 | Method: formats for change, spec, delta, bugfix, ADR, lesson, PRD, idea, constitution | draft |
 | Method: role contracts | draft; checked by Keellay's tests |
-| Method: procedures | role generation: draft; brownfield analysis, delta merge, closing a change: planned |
+| Method: procedures | role generation, brownfield: draft; delta merge, closing a change: planned |
 | CLI: `--version`, `info`, JSON output, the help of every command | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` for a new project | built — [specs/init.md](specs/init.md) |
-| CLI: `init` for an existing project (brownfield) | planned; `init` reports `not_implemented` when it finds work already begun |
+| CLI: `inventory`, for an existing project (brownfield) | built — [specs/inventory.md](specs/inventory.md); `init` reports `existing_project` when it finds work already begun |
 | CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
 | CLI: delta merge | planned; command not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |

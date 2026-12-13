@@ -16,6 +16,9 @@ from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
 from keellay.checks.work import read_work
 from keellay.greenfield import CONSTITUTION_FILE, PRD_FILE, ExistingProject, InitError, NeedsConfirmation, init
+from keellay.inventory import DEFAULT_LEVEL as INVENTORY_LEVEL
+from keellay.inventory import inventory, target
+from keellay.listing import ListingError
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, DEFAULT_LEVEL, LEVELS, ConfigError, find_root, load_project
 from keellay.roles.scaffold import SUGGESTED_SKILLS, ScaffoldError, scaffold
@@ -24,9 +27,14 @@ from keellay.roles.upgrade import upgrade
 EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_CONFIG_ERROR = 2
-EXIT_NOT_IMPLEMENTED = 3
+EXIT_EXISTING_PROJECT = 3
 EXIT_NEEDS_CONFIRMATION = 4
 
+EXISTING_PROJECT_NEXT = (
+    "run keellay inventory for what the project holds and what the method expects of it, then follow the brownfield "
+    "procedure, procedures/brownfield.md in the method (keellay info: method_dir): give each artifact and section a "
+    "verdict, show it to the owner and move the project only after the owner's yes"
+)
 WRONG_ARGUMENT = "a wrong argument: the usage goes to standard error, with no JSON"
 
 
@@ -49,14 +57,15 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "checks a project's artifacts against it and writes the project's role skills.",
         fields={
             "command": "the command's name, as typed: check, roles upgrade",
-            "status": "ok, or what went wrong: failed, error, not_implemented, needs_confirmation",
+            "status": "ok, or what went wrong: failed, error, existing_project, needs_confirmation",
         },
         exits={
             EXIT_OK: "done",
             EXIT_FINDINGS: "done, with findings that fail the command",
             EXIT_CONFIG_ERROR: "the command could not run: an error in the config, the project or the arguments; "
             "a wrong argument prints the usage to standard error and no JSON",
-            EXIT_NOT_IMPLEMENTED: "what was asked is not built yet: init in a project where work has already begun",
+            EXIT_EXISTING_PROJECT: "nothing was done: init in a project where work has already begun, which the agent "
+            "moves onto the method by the brownfield procedure instead",
             EXIT_NEEDS_CONFIRMATION: "nothing was done: the owner must confirm first, then the command runs again "
             "with the flag its message names",
         },
@@ -77,14 +86,16 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "Markdown): it writes nothing and reports needs_confirmation; ask the owner, and on a yes run it again with "
         "--confirmed, which leaves those files as they are. low, a strong sign (an agent's files or folders, an "
         "AGENTS.md with text, decision records, a path the layout writes): it writes nothing and reports "
-        "not_implemented, since init for an existing project is not built yet; the owner may instead remove what "
-        "was found and run it again. init never deletes or changes what it finds.\n\n"
+        "existing_project: init lays the method down only in a new project, and next names keellay inventory and the "
+        "brownfield procedure, procedures/brownfield.md in the method, by which the agent moves the project onto the "
+        "method with the owner's yes; the owner may instead remove what was found and run it again. init never "
+        "deletes or changes what it finds.\n\n"
         "Then, by the role generation procedure, procedures/role-generation.md in the method (keellay info: "
         "method_dir): fill the constitution and the PRD with the owner where they carry fill markers, fill the role "
         "skills, and ask the owner about version control; run keellay check, and commit.",
         fields={
             "command": "init",
-            "status": "ok; needs_confirmation at medium confidence; not_implemented at low; error when nothing could "
+            "status": "ok; needs_confirmation at medium confidence; existing_project at low; error when nothing could "
             "be written",
             "confidence": "high, medium or low: how sure init is that the project is new",
             "found": "the signs of work already begun; each has path, strength (strong or weak) and what",
@@ -92,18 +103,57 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             "files": "the files and skill folders written, relative to the root, the pre-commit hook among them",
             "warnings": "what was left out or may need a hand: the hook outside a git repository; a version of "
             "Keellay with no release tag, which the workflow names",
-            "next": "the next steps: the constitution and the PRD to fill, the role skills in the folder it names, "
-            "the question about version control, then keellay check and the commit",
-            "message": "on error, needs_confirmation or not_implemented: what stopped it and what to do",
+            "next": "the next steps: at ok, the constitution and the PRD to fill, the role skills in the folder it "
+            "names, the question about version control, then keellay check and the commit; at existing_project, "
+            "keellay inventory and the brownfield procedure",
+            "message": "on error, needs_confirmation or existing_project: what stopped it and what to do",
         },
         exits={
             EXIT_OK: "done",
             EXIT_CONFIG_ERROR: f"the skills path is not valid, --project is blank or not one line, --prefix is not "
             f"a valid prefix, a file the assessment reads cannot be read, git cannot list the files, or a file could "
             f"not be written; or {WRONG_ARGUMENT}",
-            EXIT_NOT_IMPLEMENTED: "low confidence: work has already begun, and init for an existing project is not "
-            "built yet",
+            EXIT_EXISTING_PROJECT: "low confidence: work has already begun, and the agent moves the project onto the "
+            "method by the brownfield procedure, as next says",
             EXIT_NEEDS_CONFIRMATION: "medium confidence: the owner must confirm, then run init --confirmed",
+        },
+    ),
+    ("inventory",): CommandHelp(
+        summary="List what an existing project holds, by kind, and what the method expects of it; write nothing.",
+        description="List what the project holds that a process lives in, and what the method expects at the "
+        "project's level, for moving an existing project onto the method by the brownfield procedure.\n\n"
+        "found: one item per file or folder, by kind. agent: an agent's instructions "
+        "or settings (CLAUDE.md, an AGENTS.md with text, .cursorrules, .claude, .cursor and the like). skills: an "
+        "agent's skills, commands or subagents (.claude/skills, .claude/commands, .claude/agents, .agents/skills). "
+        "decisions: a folder named adr or decisions that holds Markdown. sdd: another spec-driven tool's folder "
+        "(.specify, openspec, .kiro, .bmad-core, _bmad, _bmad-output, agent-os). hooks: git hooks where git runs "
+        "them, .pre-commit-config.yaml, lefthook, .husky. ci: .github/workflows, .circleci, .gitlab-ci.yml and "
+        "other pipelines at the root. keellay: a path the method's layout writes. markdown: any other Markdown.\n\n"
+        "target: each part of the method's layout at the level (--level, else the config's, else light), at the "
+        "path the config gives it: config, constitution, agents-line (AGENTS.md links to the constitution), prd, "
+        "ideas-index, specs-index (standard and strict), changes-index, adr-index, lessons-index, roles (the four "
+        "core role skills), hook (a pre-commit hook or hook manager that runs keellay check) and ci (standard and "
+        "strict: a workflow that runs keellay check). Map a section to a folder the project already has in "
+        ".keellay/config.toml and its part counts there. missing: the parts not present.\n\n"
+        "It looks through the files git does not ignore, or outside git all but .git, node_modules, .venv and venv; "
+        "it reads an AGENTS.md, the hooks and the workflows, for their text, never code, and it never writes. What "
+        "the items are worth, and how to move the project, is the agent's to judge with the owner, by "
+        "procedures/brownfield.md in the method (keellay info: method_dir); the move is done when nothing is "
+        "missing and keellay check passes.",
+        fields={
+            "command": "inventory",
+            "status": "ok or error",
+            "root": "the project's root folder",
+            "level": "the level the target is for: light, standard or strict",
+            "found": "what the project holds, sorted by kind and then by path; each item has path, kind and what",
+            "target": "what the method expects at the level; each part has part, path, present and what",
+            "missing": "the names of the parts not present, in the order of target",
+            "message": "on error: what could not be read, or the level that is not one, and how to fix it",
+        },
+        exits={
+            EXIT_OK: "done",
+            EXIT_CONFIG_ERROR: f"git cannot list the files, a file or folder cannot be read, the config is invalid "
+            f"or --level names no level; or {WRONG_ARGUMENT}",
         },
     ),
     ("info",): CommandHelp(
@@ -305,6 +355,43 @@ def _paths() -> int:
     return EXIT_OK
 
 
+def _inventory(args: argparse.Namespace) -> int:
+    command = "inventory"
+
+    def error(message: str) -> int:
+        _emit({"command": command, "status": "error", "message": message})
+        return EXIT_CONFIG_ERROR
+
+    # Not argparse's choices: a wrong level is the user's to fix, so it gets the JSON error every command gives.
+    if args.level is not None and args.level not in LEVELS:
+        return error(f"--level {args.level!r} names no level; expected one of {', '.join(LEVELS)}")
+    try:
+        project = load_project()
+        # An existing project usually starts at light (levels.md); a config that names its level is the project's.
+        level = args.level or project.config.get("level", INVENTORY_LEVEL)
+        in_git = is_git_repository(project.root)
+        layout = [CONFIG_FILE.parent.as_posix()]
+        layout += [section.path for section in project.sections.values() if section.path is not None]
+        if project.roles.skills is not None:
+            layout.append(project.roles.skills)
+        found = inventory(project.root, in_git, layout)
+        parts = target(project, level, in_git)
+    except (ConfigError, ListingError) as problem:
+        return error(str(problem))
+    _emit(
+        {
+            "command": command,
+            "status": "ok",
+            "root": project.root.as_posix(),
+            "level": level,
+            "found": [item.to_json() for item in found],
+            "target": [part.to_json() for part in parts],
+            "missing": [part.part for part in parts if not part.present],
+        }
+    )
+    return EXIT_OK
+
+
 def _roles_scaffold(args: argparse.Namespace) -> int:
     command = "roles scaffold"
     try:
@@ -413,13 +500,14 @@ def _init(args: argparse.Namespace) -> int:
         _emit(
             {
                 "command": command,
-                "status": "not_implemented" if low else "needs_confirmation",
+                "status": "existing_project" if low else "needs_confirmation",
                 "confidence": refused.assessment.confidence,
                 "found": [sign.to_json() for sign in refused.assessment.found],
                 "message": str(refused),
+                **({"next": EXISTING_PROJECT_NEXT} if low else {}),
             }
         )
-        return EXIT_NOT_IMPLEMENTED if low else EXIT_NEEDS_CONFIRMATION
+        return EXIT_EXISTING_PROJECT if low else EXIT_NEEDS_CONFIRMATION
     except (ConfigError, InitError) as problem:
         _emit({"command": command, "status": "error", "message": str(problem)})
         return EXIT_CONFIG_ERROR
@@ -482,6 +570,13 @@ def build_parser() -> argparse.ArgumentParser:
         "skills named after the role alone; by default taken from the project's name, or from the folder's when the "
         "name has no Latin letters or digits.",
     )
+    inventory_parser = commands.add_parser("inventory", **_parser_args(("inventory",)))
+    inventory_parser.add_argument(
+        "--level",
+        metavar="LEVEL",
+        help=f"The level to measure the project against: {', '.join(LEVELS)}; by default the config's, else "
+        f"{INVENTORY_LEVEL}, where an existing project usually starts.",
+    )
     commands.add_parser("info", **_parser_args(("info",)))
     commands.add_parser("paths", **_parser_args(("paths",)))
     check = commands.add_parser("check", **_parser_args(("check",)))
@@ -528,6 +623,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "info":
         return _info()
+    if args.command == "inventory":
+        return _inventory(args)
     if args.command == "paths":
         return _paths()
     if args.command == "check":
