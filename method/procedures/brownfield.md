@@ -18,8 +18,8 @@ that runs it. The move is done when `missing` is empty and `keellay check` repor
 
 An existing project starts at level light unless the owner chooses another (`levels.md`): no living specs, no CI
 workflow. It moves up later through an ADR. `keellay inventory` measures against the level the config names, else
-light; `keellay inventory --level standard` shows what a higher level the owner considers would add. Living specs start empty: a capability's spec appears with the first
-change that touches it, never from reading the existing code.
+light; `keellay inventory --level standard` shows what a higher level the owner considers would add. Living specs
+start empty: a capability's spec appears with the first change that touches it, never from reading the existing code.
 
 ## 1. The verdict
 
