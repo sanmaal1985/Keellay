@@ -184,7 +184,7 @@ layout would write (`.keellay`, the constitution, a section); and a `pre-commit`
 any other Markdown file except `README.md`, `CHANGELOG.md`, `LICENSE.md` and `CONTRIBUTING.md` (names in any case).
 A tracked file deleted from disk is not a sign; if git cannot list the files, or a folder or a file the CLI must
 look into cannot be read, the CLI shall write nothing, report status `error` and exit with code 2.
-The output of `init` at status `ok`, `needs_confirmation` and `not_implemented` carries `confidence` and `found`, the
+The output of `init` at status `ok`, `needs_confirmation` and `existing_project` carries `confidence` and `found`, the
 signs with their path, `strong` or `weak`, and what each one is.
 
 Verified by: `tests/test_init.py::test_an_empty_project_is_rated_high`,

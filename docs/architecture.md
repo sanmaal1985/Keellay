@@ -196,7 +196,7 @@ mechanism holds where a reminder depends on the next session reading it.
 | CLI: `--version`, `info`, JSON output, the help of every command | built — [specs/cli.md](specs/cli.md) |
 | CLI: `paths` | built — [specs/paths.md](specs/paths.md) |
 | CLI: `init` for a new project | built — [specs/init.md](specs/init.md) |
-| CLI: `inventory`, for an existing project (brownfield) | built; `init` reports `existing_project` when it finds work already begun |
+| CLI: `inventory`, for an existing project (brownfield) | built — [specs/inventory.md](specs/inventory.md); `init` reports `existing_project` when it finds work already begun |
 | CLI: `roles scaffold`, `roles upgrade` | built — [specs/roles.md](specs/roles.md) |
 | CLI: delta merge | planned; command not named yet |
 | Agent wiring: Claude Code, `AGENTS.md` agents | planned |

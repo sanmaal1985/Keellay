@@ -72,17 +72,20 @@ Verified by: `tests/check_wheel.py`
 ### REQ-cli-005: `init` in a project where work has begun
 
 If `keellay init` finds a strong sign that work in the project has already begun (REQ-init-009), then the CLI shall
-write nothing, report status `not_implemented` with the signs found and a message that `init` for an existing project
-is not built yet and that the owner may instead remove what was found and run `init` again, and exit with code 3.
+write nothing, report status `existing_project` with the signs found, a message that `init` lays the method down only
+in a new project and that the owner may instead remove what was found and run `init` again, and `next`, which names
+`keellay inventory` and the brownfield procedure, and exit with code 3.
 
-Verified by: `tests/test_init.py::test_each_strong_sign_rates_the_project_low`
+Verified by: `tests/test_init.py::test_each_strong_sign_rates_the_project_low`,
+`tests/test_init.py::test_an_existing_project_is_pointed_to_the_inventory`
 
 #### Scenario: an existing project
 
 - GIVEN a project with `docs/adr/`
 - WHEN `keellay init` runs
-- THEN the output has `"command": "init"`, `"status": "not_implemented"` and `"confidence": "low"`, and `found` names
-  `docs/adr`
+- THEN the output has `"command": "init"`, `"status": "existing_project"` and `"confidence": "low"`, and `found`
+  names `docs/adr`
+- AND `next` names `keellay inventory` and `procedures/brownfield.md` of the method
 - AND no file is written, and the exit code is 3
 
 ### REQ-cli-006: The top-level help says what every command shares
@@ -90,7 +93,8 @@ Verified by: `tests/test_init.py::test_each_strong_sign_rates_the_project_low`
 When invoked with `--help` and no command, the CLI shall print, besides the list of commands, that every command
 prints one JSON object on one line with the fields `command` and `status`; what each exit code means: 0 done, 1 done
 with findings that fail the command, 2 the command could not run (an error in the config, the project or the
-arguments; a wrong argument prints the usage to standard error and no JSON), 3 what was asked is not built yet, 4
+arguments; a wrong argument prints the usage to standard error and no JSON), 3 nothing was done because work in
+the project has already begun and the agent moves it onto the method by the brownfield procedure instead, 4
 nothing was done because the owner must confirm first; and that `keellay <command> --help` describes one command.
 
 Verified by: `tests/test_cli.py::test_top_level_help_says_what_commands_share`
