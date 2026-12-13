@@ -325,3 +325,176 @@ def test_an_agents_md_the_disk_refuses_to_read_is_an_error(capsys, project, monk
     code, out = run(capsys)
     assert code == EXIT_CONFIG_ERROR
     assert "AGENTS.md cannot be read" in out["message"]
+
+
+# The target: what the method expects at the level, present or missing.
+
+LIGHT_PARTS = [
+    "config",
+    "constitution",
+    "agents-line",
+    "prd",
+    "ideas-index",
+    "changes-index",
+    "adr-index",
+    "lessons-index",
+    "roles",
+    "hook",
+]
+STANDARD_PARTS = [*LIGHT_PARTS[:5], "specs-index", *LIGHT_PARTS[5:], "ci"]
+
+
+def parts(out):
+    return {part["part"]: part for part in out["target"]}
+
+
+def test_an_empty_project_misses_every_part_of_level_light(capsys, project):
+    code, out = run(capsys)
+    assert code == 0
+    assert out["level"] == "light"
+    assert [part["part"] for part in out["target"]] == LIGHT_PARTS
+    assert out["missing"] == LIGHT_PARTS
+    assert all(part["present"] is False and part["what"] for part in out["target"])
+
+
+def test_level_standard_adds_the_specs_index_and_ci(capsys, project):
+    code, out = run(capsys, "--level", "standard")
+    assert code == 0
+    assert out["level"] == "standard"
+    assert [part["part"] for part in out["target"]] == STANDARD_PARTS
+    assert parts(out)["specs-index"]["path"] == "docs/specs/README.md"
+    assert parts(out)["ci"]["path"] is None
+
+
+def test_the_level_comes_from_the_option_then_the_config_then_light(capsys, project):
+    assert run(capsys)[1]["level"] == "light"
+    put(project, ".keellay/config.toml", 'level = "strict"\n')
+    assert run(capsys)[1]["level"] == "strict"
+    assert run(capsys, "--level", "light")[1]["level"] == "light"
+    put(project, ".keellay/config.toml", "[sections]\n")
+    assert run(capsys)[1]["level"] == "light"
+
+
+def test_an_existing_project_before_the_move(capsys, project):
+    put(project, "CLAUDE.md")
+    put(project, "docs/adr/0001-database.md")
+    code, out = run(capsys)
+    assert code == 0
+    assert out["level"] == "light"
+    assert out["missing"] == LIGHT_PARTS
+
+
+def test_a_section_mapped_in_place_is_present(capsys, project):
+    put(project, "CLAUDE.md")
+    put(project, "decisions/0001-database.md")
+    put(project, "decisions/README.md")
+    put(project, ".keellay/config.toml", '[sections]\nadr = "decisions"\n')
+    code, out = run(capsys)
+    assert code == 0
+    assert parts(out)["adr-index"] == {
+        "part": "adr-index",
+        "path": "decisions/README.md",
+        "present": True,
+        "what": parts(out)["adr-index"]["what"],
+    }
+    assert "config" not in out["missing"] and "adr-index" not in out["missing"]
+
+
+def test_a_section_switched_off_has_no_path(capsys, project):
+    put(project, ".keellay/config.toml", "[sections]\nlessons = false\n")
+    code, out = run(capsys)
+    assert code == 0
+    assert parts(out)["lessons-index"]["path"] is None
+    assert "lessons-index" in out["missing"]
+
+
+def test_agents_md_without_the_link_misses_the_agents_line(capsys, project):
+    put(project, "docs/constitution.md")
+    put(project, "AGENTS.md", "Read docs/constitution.md first.\n")
+    assert "agents-line" in run(capsys)[1]["missing"]
+    put(project, "AGENTS.md", "Before any work, read [docs/constitution.md](docs/constitution.md) and follow it.\n")
+    out = run(capsys)[1]
+    assert parts(out)["agents-line"]["present"] is True
+    assert "constitution" not in out["missing"]
+
+
+def test_roles_are_present_only_when_all_four_skills_are_there(capsys, project):
+    put(project, ".keellay/config.toml", '[roles]\nskills = ".agents/skills"\nprefix = "shop"\n')
+    for role in ["product-owner", "architect", "developer"]:
+        put(project, f".agents/skills/shop-{role}/SKILL.md")
+    out = run(capsys)[1]
+    assert parts(out)["roles"]["path"] == ".agents/skills"
+    assert "roles" in out["missing"]
+    put(project, ".agents/skills/shop-manager/SKILL.md")
+    assert "roles" not in run(capsys)[1]["missing"]
+
+
+def test_roles_without_a_skills_folder_have_no_path(capsys, project):
+    assert parts(run(capsys)[1])["roles"]["path"] is None
+
+
+@pytest.mark.parametrize(
+    "hook", [".git/hooks/pre-commit", ".pre-commit-config.yaml", "lefthook.yml", ".husky/pre-commit"]
+)
+def test_a_hook_that_runs_the_check_is_present(capsys, project, hook):
+    put(project, hook, "run: keellay check --staged\n")
+    hook_part = parts(run(capsys)[1])["hook"]
+    assert hook_part["present"] is True
+    assert hook_part["path"] == hook
+
+
+@pytest.mark.parametrize("text", ["", "#!/bin/sh\nnpm test\n"])
+def test_a_hook_that_does_not_run_the_check_is_missing(capsys, project, text):
+    put(project, ".git/hooks/pre-commit", text)
+    put(project, ".pre-commit-config.yaml", text)
+    hook_part = parts(run(capsys)[1])["hook"]
+    assert hook_part == {"part": "hook", "path": ".git/hooks/pre-commit", "present": False, "what": hook_part["what"]}
+
+
+def test_outside_git_the_hook_has_no_path(capsys, outside_git):
+    assert parts(run(capsys)[1])["hook"]["path"] is None
+
+
+def test_a_workflow_that_runs_the_check_is_present(capsys, project):
+    put(project, ".github/workflows/build.yml", "steps:\n  - run: npm test\n")
+    put(project, ".github/workflows/rules.yml", "steps:\n  - run: keellay check\n")
+    ci = parts(run(capsys, "--level", "standard")[1])["ci"]
+    assert ci["present"] is True and ci["path"] == ".github/workflows/rules.yml"
+
+
+def test_a_workflow_without_the_check_leaves_ci_missing(capsys, project):
+    put(project, ".github/workflows/build.yml", "")
+    assert "ci" in run(capsys, "--level", "standard")[1]["missing"]
+
+
+@pytest.mark.parametrize("level", ["light", "standard", "strict"])
+def test_a_project_laid_down_by_init_misses_nothing(capsys, project, level):
+    assert main(["init", "--level", level]) == 0
+    capsys.readouterr()
+    code, out = run(capsys)
+    assert code == 0
+    assert out["level"] == level
+    assert out["missing"] == []
+
+
+def test_a_hook_that_cannot_be_read_is_an_error(capsys, project):
+    (project / ".git" / "hooks").mkdir(parents=True, exist_ok=True)
+    (project / ".git" / "hooks" / "pre-commit").write_bytes(b"\xff\xfe\x00not utf-8")
+    code, out = run(capsys)
+    assert code == EXIT_CONFIG_ERROR
+    assert ".git/hooks/pre-commit" in out["message"] and "UTF-8" in out["message"]
+
+
+def test_an_invalid_config_is_an_error(capsys, project):
+    put(project, ".keellay/config.toml", "level = \n")
+    code, out = run(capsys)
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert ".keellay/config.toml" in out["message"]
+
+
+def test_an_unknown_level_is_an_error(capsys, project):
+    code, out = run(capsys, "--level", "heavy")
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert "heavy" in out["message"]

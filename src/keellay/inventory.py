@@ -1,8 +1,9 @@
 """`keellay inventory`: what an existing project holds that a process lives in, by kind.
 
 It gives the agent the verdict; how to move the project onto the method is the agent's work by the brownfield
-procedure: Keellay reports and checks, the agent decides. It lists places by their names from a closed list, reads
-only an `AGENTS.md` to see whether it has text, never reads code and writes nothing.
+procedure: Keellay reports and checks, the agent decides. It lists places by their names from a closed list and says
+which parts of the method's layout the project has at its level (`target`). It reads an `AGENTS.md`, the hooks and
+the workflows for their text, never code, and writes nothing.
 
 A folder of kind `agent`, `skills` or `sdd` claims everything in it, an `adr` folder inside included, so a folder is
 one item and the files in it are not listed again. Any other file is given the first kind that claims it, in the
@@ -14,7 +15,12 @@ import posixpath
 from dataclasses import dataclass
 from pathlib import Path
 
+from keellay.checks.links import links_in, target_path
 from keellay.listing import ListingError, hooks_folder, project_files, read_text, shown
+from keellay.paths import CONFIG_FILE, Project
+from keellay.roles.scaffold import wanted_roles
+
+AGENTS_FILE = "AGENTS.md"
 
 KINDS = ("agent", "skills", "decisions", "sdd", "hooks", "ci", "keellay", "markdown")
 
@@ -27,7 +33,8 @@ _SKILL_FOLDERS = {
 }
 # Folders that hold an agent's setup, by their lowercase path; `.claude` stands for what is not in a skills folder.
 _AGENT_FOLDERS = {
-    ".claude": "Claude Code's settings, rules or other files",
+    ".claude": "Claude Code's settings (its hooks among them), rules or other files, outside the skills, commands and "
+    "subagents listed apart",
     ".cursor": "Cursor's rules or settings",
     ".windsurf": "Windsurf's rules or settings",
     ".github/instructions": "instructions for GitHub Copilot",
@@ -164,3 +171,113 @@ def _item_of(root: Path, path: str, layout_paths: list[str]) -> Item | None:
 def _as_found(parts: list[str], folder: str) -> str:
     """The folder as the project spells it: `folder` is lowercase, the project's path may not be."""
     return posixpath.join(*parts[: folder.count("/") + 1])
+
+
+# What every hook manager's file says when it runs the checks; the hook `init` writes holds it too.
+CHECK_COMMAND = "keellay check"
+# Where a hook that runs the checks may be, besides the `pre-commit` hook git runs, in the order they are tried.
+_HOOK_CONFIGS = (".pre-commit-config.yaml", "lefthook.yml", "lefthook.yaml", ".husky/pre-commit")
+# CI runs the checks from level standard up, and light has no living specs (`levels.md`).
+_CI_LEVELS = ("standard", "strict")
+_SPECS_LEVELS = ("standard", "strict")
+DEFAULT_LEVEL = "light"
+
+
+@dataclass(frozen=True)
+class Part:
+    part: str
+    path: str | None
+    present: bool
+    what: str
+
+    def to_json(self) -> dict[str, str | bool | None]:
+        return {"part": self.part, "path": self.path, "present": self.present, "what": self.what}
+
+
+def target(project: Project, level: str, in_git: bool) -> list[Part]:
+    """What the method's layout has at `level`, each part at the path the project's config gives it, present or not.
+
+    A section mapped in place counts at its mapped path, so mapping one makes its part present: the agent moves the
+    project and runs `inventory` again until nothing is missing.
+    """
+    root = project.root
+    parts = [
+        Part(
+            "config",
+            CONFIG_FILE.as_posix(),
+            (root / CONFIG_FILE).is_file(),
+            "Keellay's config: the level and where each section lives",
+        )
+    ]
+    constitution = project.sections["constitution"].path
+    parts.append(_file_part(root, "constitution", constitution, "the constitution every role reads first"))
+    parts.append(_agents_line(root, constitution))
+    product = project.sections["product"].path
+    parts.append(_file_part(root, "prd", _in(product, "prd.md"), "the PRD: purpose, users, non-goals, areas"))
+    parts.append(_file_part(root, "ideas-index", _in(product, "README.md"), "the index of ideas"))
+    if level in _SPECS_LEVELS:
+        specs = _in(project.sections["specs"].path, "README.md")
+        parts.append(_file_part(root, "specs-index", specs, "the index of living specs"))
+    for section, what in (("changes", "open changes"), ("adr", "decisions"), ("lessons", "lessons")):
+        path = _in(project.sections[section].path, "README.md")
+        parts.append(_file_part(root, f"{section}-index", path, f"the index of {what}"))
+    parts.append(_roles(project))
+    parts.append(_hook(root, in_git))
+    if level in _CI_LEVELS:
+        parts.append(_ci(root))
+    return parts
+
+
+def _in(folder: str | None, name: str) -> str | None:
+    return None if folder is None else posixpath.join(folder, name)
+
+
+def _file_part(root: Path, part: str, path: str | None, what: str) -> Part:
+    return Part(part, path, path is not None and (root / path).is_file(), what)
+
+
+def _agents_line(root: Path, constitution: str | None) -> Part:
+    what = "the line of AGENTS.md that points every agent to the constitution"
+    text = read_text(root / AGENTS_FILE, root) if (root / AGENTS_FILE).is_file() else None
+    links = [] if text is None else [target_path(AGENTS_FILE, link) for _, link in links_in(text)]
+    return Part("agents-line", AGENTS_FILE, constitution is not None and constitution in links, what)
+
+
+def _roles(project: Project) -> Part:
+    what = "the skills of the four core roles"
+    skills = project.roles.skills
+    if skills is None:
+        return Part("roles", None, False, what)
+    names = [role.name(project.roles.prefix) for role in wanted_roles([])]
+    present = all((project.root / skills / name / "SKILL.md").is_file() for name in names)
+    return Part("roles", skills, present, what)
+
+
+def _hook(root: Path, in_git: bool) -> Part:
+    what = f"a pre-commit hook that runs {CHECK_COMMAND}"
+    git_hook = hooks_folder(root) / "pre-commit" if in_git else None
+    candidates = ([git_hook] if git_hook is not None else []) + [root / name for name in _HOOK_CONFIGS]
+    for candidate in candidates:
+        if _runs_the_check(candidate, root):
+            return Part("hook", shown(candidate, root), True, what)
+    return Part("hook", None if git_hook is None else shown(git_hook, root), False, what)
+
+
+def _ci(root: Path) -> Part:
+    what = f"a CI workflow that runs {CHECK_COMMAND} on every pull request"
+    workflows = root / ".github" / "workflows"
+    try:
+        candidates = sorted(path for path in workflows.iterdir() if path.is_file()) if workflows.is_dir() else []
+    except OSError as error:
+        raise ListingError(f"{shown(workflows, root)} cannot be listed ({error.strerror})") from error
+    for candidate in [*candidates, root / ".gitlab-ci.yml"]:
+        if _runs_the_check(candidate, root):
+            return Part("ci", shown(candidate, root), True, what)
+    return Part("ci", None, False, what)
+
+
+def _runs_the_check(path: Path, root: Path) -> bool:
+    if not path.is_file():
+        return False
+    text = read_text(path, root)
+    return text is not None and CHECK_COMMAND in text

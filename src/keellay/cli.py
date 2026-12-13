@@ -16,7 +16,8 @@ from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
 from keellay.checks.work import read_work
 from keellay.greenfield import CONSTITUTION_FILE, PRD_FILE, ExistingProject, InitError, NeedsConfirmation, init
-from keellay.inventory import inventory
+from keellay.inventory import DEFAULT_LEVEL as INVENTORY_LEVEL
+from keellay.inventory import inventory, target
 from keellay.listing import ListingError
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, DEFAULT_LEVEL, LEVELS, ConfigError, find_root, load_project
@@ -109,30 +110,41 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         },
     ),
     ("inventory",): CommandHelp(
-        summary="List what an existing project holds that a process lives in, by kind; write nothing.",
-        description="List what the project holds that a process lives in, for moving an existing project onto the "
-        "method by the brownfield procedure: one item per file or folder, by kind. agent: an agent's instructions "
+        summary="List what an existing project holds, by kind, and what the method expects of it; write nothing.",
+        description="List what the project holds that a process lives in, and what the method expects at the "
+        "project's level, for moving an existing project onto the method by the brownfield procedure.\n\n"
+        "found: one item per file or folder, by kind. agent: an agent's instructions "
         "or settings (CLAUDE.md, an AGENTS.md with text, .cursorrules, .claude, .cursor and the like). skills: an "
         "agent's skills, commands or subagents (.claude/skills, .claude/commands, .claude/agents, .agents/skills). "
         "decisions: a folder named adr or decisions that holds Markdown. sdd: another spec-driven tool's folder "
         "(.specify, openspec, .kiro, .bmad-core, _bmad, _bmad-output, agent-os). hooks: git hooks where git runs "
         "them, .pre-commit-config.yaml, lefthook, .husky. ci: .github/workflows, .circleci, .gitlab-ci.yml and "
         "other pipelines at the root. keellay: a path the method's layout writes. markdown: any other Markdown.\n\n"
+        "target: each part of the method's layout at the level (--level, else the config's, else light), at the "
+        "path the config gives it: config, constitution, agents-line (AGENTS.md links to the constitution), prd, "
+        "ideas-index, specs-index (standard and strict), changes-index, adr-index, lessons-index, roles (the four "
+        "core role skills), hook (a pre-commit hook or hook manager that runs keellay check) and ci (standard and "
+        "strict: a workflow that runs keellay check). Map a section to a folder the project already has in "
+        ".keellay/config.toml and its part counts there. missing: the parts not present.\n\n"
         "It looks through the files git does not ignore, or outside git all but .git, node_modules, .venv and venv; "
-        "it reads no file but an AGENTS.md, to see whether it has text; it never reads code and never writes. What "
+        "it reads an AGENTS.md, the hooks and the workflows, for their text, never code, and it never writes. What "
         "the items are worth, and how to move the project, is the agent's to judge with the owner, by "
-        "procedures/brownfield.md in the method (keellay info: method_dir).",
+        "procedures/brownfield.md in the method (keellay info: method_dir); the move is done when nothing is "
+        "missing and keellay check passes.",
         fields={
             "command": "inventory",
             "status": "ok or error",
             "root": "the project's root folder",
+            "level": "the level the target is for: light, standard or strict",
             "found": "what the project holds, sorted by kind and then by path; each item has path, kind and what",
-            "message": "on error: what could not be read, and how to fix it",
+            "target": "what the method expects at the level; each part has part, path, present and what",
+            "missing": "the names of the parts not present, in the order of target",
+            "message": "on error: what could not be read, or the level that is not one, and how to fix it",
         },
         exits={
             EXIT_OK: "done",
-            EXIT_CONFIG_ERROR: f"git cannot list the files, a file or folder cannot be read, or the config is "
-            f"invalid; or {WRONG_ARGUMENT}",
+            EXIT_CONFIG_ERROR: f"git cannot list the files, a file or folder cannot be read, the config is invalid "
+            f"or --level names no level; or {WRONG_ARGUMENT}",
         },
     ),
     ("info",): CommandHelp(
@@ -334,24 +346,38 @@ def _paths() -> int:
     return EXIT_OK
 
 
-def _inventory() -> int:
+def _inventory(args: argparse.Namespace) -> int:
     command = "inventory"
+
+    def error(message: str) -> int:
+        _emit({"command": command, "status": "error", "message": message})
+        return EXIT_CONFIG_ERROR
+
+    # Not argparse's choices: a wrong level is the user's to fix, so it gets the JSON error every command gives.
+    if args.level is not None and args.level not in LEVELS:
+        return error(f"--level {args.level!r} names no level; expected one of {', '.join(LEVELS)}")
     try:
         project = load_project()
+        # An existing project usually starts at light (levels.md); a config that names its level is the project's.
+        level = args.level or project.config.get("level", INVENTORY_LEVEL)
+        in_git = is_git_repository(project.root)
         layout = [CONFIG_FILE.parent.as_posix()]
         layout += [section.path for section in project.sections.values() if section.path is not None]
         if project.roles.skills is not None:
             layout.append(project.roles.skills)
-        found = inventory(project.root, is_git_repository(project.root), layout)
+        found = inventory(project.root, in_git, layout)
+        parts = target(project, level, in_git)
     except (ConfigError, ListingError) as problem:
-        _emit({"command": command, "status": "error", "message": str(problem)})
-        return EXIT_CONFIG_ERROR
+        return error(str(problem))
     _emit(
         {
             "command": command,
             "status": "ok",
             "root": project.root.as_posix(),
+            "level": level,
             "found": [item.to_json() for item in found],
+            "target": [part.to_json() for part in parts],
+            "missing": [part.part for part in parts if not part.present],
         }
     )
     return EXIT_OK
@@ -534,7 +560,13 @@ def build_parser() -> argparse.ArgumentParser:
         "skills named after the role alone; by default taken from the project's name, or from the folder's when the "
         "name has no Latin letters or digits.",
     )
-    commands.add_parser("inventory", **_parser_args(("inventory",)))
+    inventory_parser = commands.add_parser("inventory", **_parser_args(("inventory",)))
+    inventory_parser.add_argument(
+        "--level",
+        metavar="LEVEL",
+        help=f"The level to measure the project against: {', '.join(LEVELS)}; by default the config's, else "
+        f"{INVENTORY_LEVEL}, where an existing project usually starts.",
+    )
     commands.add_parser("info", **_parser_args(("info",)))
     commands.add_parser("paths", **_parser_args(("paths",)))
     check = commands.add_parser("check", **_parser_args(("check",)))
@@ -582,7 +614,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "info":
         return _info()
     if args.command == "inventory":
-        return _inventory()
+        return _inventory(args)
     if args.command == "paths":
         return _paths()
     if args.command == "check":

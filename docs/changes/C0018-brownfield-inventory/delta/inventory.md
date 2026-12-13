@@ -110,6 +110,12 @@ Verified by: `tests/test_inventory.py::test_an_empty_project_misses_every_part_o
 `tests/test_inventory.py::test_roles_are_present_only_when_all_four_skills_are_there`,
 `tests/test_inventory.py::test_a_hook_that_runs_the_check_is_present`,
 `tests/test_inventory.py::test_a_hook_that_does_not_run_the_check_is_missing`,
+`tests/test_inventory.py::test_an_existing_project_before_the_move`,
+`tests/test_inventory.py::test_a_section_switched_off_has_no_path`,
+`tests/test_inventory.py::test_roles_without_a_skills_folder_have_no_path`,
+`tests/test_inventory.py::test_outside_git_the_hook_has_no_path`,
+`tests/test_inventory.py::test_a_workflow_that_runs_the_check_is_present`,
+`tests/test_inventory.py::test_a_workflow_without_the_check_leaves_ci_missing`,
 `tests/test_inventory.py::test_a_project_laid_down_by_init_misses_nothing`
 
 #### Scenario: an existing project before the move
