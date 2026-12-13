@@ -140,6 +140,14 @@ def test_the_project_s_own_decisions_come_before_the_section_keellay_would_use(c
     assert found(capsys) == [("docs/adr", "decisions")]
 
 
+def test_a_folder_s_kind_does_not_depend_on_the_order_of_its_files(capsys, project):
+    # `.gitkeep` sorts before the ADR and matches only the layout's `docs/adr`.
+    put(project, "docs/adr/.gitkeep", "")
+    put(project, "docs/adr/0001-database.md")
+    put(project, "docs/adr/zz-notes.txt")
+    assert found(capsys) == [("docs/adr", "decisions")]
+
+
 def test_a_section_mapped_in_the_config_is_a_keellay_path(capsys, project):
     put(project, ".keellay/config.toml", '[sections]\nchanges = "plans"\n')
     put(project, "plans/README.md")
@@ -196,6 +204,15 @@ def test_hooks_are_found_where_git_runs_them(capsys, project):
     (project / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
     put(project, ".githooks/pre-push", "#!/bin/sh\n")
     assert found(capsys) == [(".githooks/pre-push", "hooks")]
+
+
+def test_a_hooks_folder_that_is_not_there_lists_no_hook(capsys, project):
+    subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=project, check=True)
+    assert not (project / ".githooks").exists()
+    code, out = run(capsys)
+    assert code == 0, out
+    assert out["found"] == []
+    assert "hook" in out["missing"]
 
 
 def test_a_project_with_an_agent_s_setup_and_its_own_decisions(capsys, project):

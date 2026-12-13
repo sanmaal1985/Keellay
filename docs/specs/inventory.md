@@ -49,6 +49,7 @@ Verified by: `tests/test_inventory.py::test_each_known_place_is_found_with_its_k
 `tests/test_inventory.py::test_another_tool_s_folder_holds_its_own_decisions`,
 `tests/test_inventory.py::test_the_layout_s_paths_are_matched_in_any_case`,
 `tests/test_inventory.py::test_the_project_s_own_decisions_come_before_the_section_keellay_would_use`,
+`tests/test_inventory.py::test_a_folder_s_kind_does_not_depend_on_the_order_of_its_files`,
 `tests/test_inventory.py::test_a_section_mapped_in_the_config_is_a_keellay_path`,
 `tests/test_inventory.py::test_code_is_not_listed`,
 `tests/test_inventory.py::test_files_git_ignores_are_not_listed`,
@@ -57,6 +58,7 @@ Verified by: `tests/test_inventory.py::test_each_known_place_is_found_with_its_k
 `tests/test_inventory.py::test_a_tracked_agents_md_deleted_from_disk_is_not_listed`,
 `tests/test_inventory.py::test_a_hook_sample_is_not_listed`,
 `tests/test_inventory.py::test_hooks_are_found_where_git_runs_them`,
+`tests/test_inventory.py::test_a_hooks_folder_that_is_not_there_lists_no_hook`,
 `tests/test_inventory.py::test_a_project_with_an_agent_s_setup_and_its_own_decisions`,
 `tests/test_inventory.py::test_an_empty_project_lists_nothing`
 

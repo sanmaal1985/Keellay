@@ -94,14 +94,21 @@ def inventory(root: Path, in_git: bool, layout_paths: list[str]) -> list[Item]:
     them, as `assess` is, so it needs no config of its own.
     """
     items: dict[str, Item] = {}
+
+    def add(item: Item) -> None:
+        # Files of one folder can name it with different kinds (a `.gitkeep` matches only the layout, an ADR beside it
+        # makes the folder `decisions`); the kind first in KINDS wins, whatever order the files come in.
+        kept = items.get(item.path)
+        if kept is None or KINDS.index(item.kind) < KINDS.index(kept.kind):
+            items[item.path] = item
+
     for path in project_files(root, in_git):
         item = _item_of(root, path, layout_paths)
         if item is not None:
-            items.setdefault(item.path, item)
+            add(item)
     if in_git:
         for hook in _git_hooks(root):
-            path = shown(hook, root)
-            items.setdefault(path, Item(path, "hooks", "a git hook, run by git itself"))
+            add(Item(shown(hook, root), "hooks", "a git hook, run by git itself"))
     return sorted(items.values(), key=lambda item: (KINDS.index(item.kind), item.path))
 
 
