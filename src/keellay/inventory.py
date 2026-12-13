@@ -1,0 +1,154 @@
+"""`keellay inventory`: what an existing project holds that a process lives in, by kind.
+
+It gives the agent the verdict; how to move the project onto the method is the agent's work by the brownfield
+procedure: Keellay reports and checks, the agent decides. It lists places by their names from a closed list, reads
+only an `AGENTS.md` to see whether it has text, never reads code and writes nothing.
+
+A file is given the first kind that claims it, in the order of `KINDS`, except that the layout's own paths come after
+every other process kind: a `docs/adr` of the project's own is its decisions before it is a section Keellay would
+use. A folder is one item, so the files in it are not listed again.
+"""
+
+import posixpath
+from dataclasses import dataclass
+from pathlib import Path
+
+from keellay.listing import hooks_folder, project_files, read_text, shown
+
+KINDS = ("agent", "skills", "decisions", "sdd", "hooks", "ci", "keellay", "markdown")
+
+# Folders whose files are an agent's skills, commands or subagents, by their lowercase path.
+_SKILL_FOLDERS = {
+    ".claude/skills": "Claude Code's skills",
+    ".claude/commands": "Claude Code's commands",
+    ".claude/agents": "Claude Code's subagents",
+    ".agents/skills": "agent skills, in the folder several agents read",
+}
+# Folders that hold an agent's setup, by their lowercase path; `.claude` stands for what is not in a skills folder.
+_AGENT_FOLDERS = {
+    ".claude": "Claude Code's settings, rules or other files",
+    ".cursor": "Cursor's rules or settings",
+    ".windsurf": "Windsurf's rules or settings",
+    ".github/instructions": "instructions for GitHub Copilot",
+}
+# Files that are an agent's instructions wherever they lie, by lowercase name.
+_AGENT_FILES = {
+    "claude.md": "instructions for Claude Code",
+    "claude.local.md": "instructions for Claude Code, local to one person",
+    "gemini.md": "instructions for Gemini",
+    ".cursorrules": "rules for Cursor",
+    ".windsurfrules": "rules for Windsurf",
+    ".clinerules": "rules for Cline",
+}
+_COPILOT = ".github/copilot-instructions.md"
+_DECISION_FOLDERS = {"adr", "decisions"}
+# Folders other spec-driven tools keep at the root, by lowercase name; checked against their documentation.
+_SDD_FOLDERS = {
+    ".specify": "Spec Kit's files",
+    "openspec": "OpenSpec's specs and changes",
+    ".kiro": "Kiro's steering and specs",
+    ".bmad-core": "BMAD's agents and templates",
+    "_bmad": "BMAD's agents and workflows",
+    "_bmad-output": "BMAD's documents",
+    "agent-os": "Agent OS's standards, product and specs",
+}
+# Hook managers' files and folders at the root, by lowercase name.
+_HOOK_FILES = {
+    ".pre-commit-config.yaml": "pre-commit's hooks",
+    "lefthook.yml": "Lefthook's hooks",
+    "lefthook.yaml": "Lefthook's hooks",
+}
+_HOOK_FOLDERS = {".husky": "Husky's git hooks"}
+# CI at the root, by lowercase path.
+_CI_FOLDERS = {".github/workflows": "GitHub Actions workflows", ".circleci": "CircleCI's config"}
+_CI_FILES = {
+    ".gitlab-ci.yml": "GitLab CI's pipeline",
+    "azure-pipelines.yml": "Azure Pipelines' pipeline",
+    "bitbucket-pipelines.yml": "Bitbucket Pipelines' pipeline",
+    "jenkinsfile": "Jenkins' pipeline",
+}
+
+
+@dataclass(frozen=True)
+class Item:
+    path: str
+    kind: str
+    what: str
+
+    def to_json(self) -> dict[str, str]:
+        return {"path": self.path, "kind": self.kind, "what": self.what}
+
+
+def inventory(root: Path, in_git: bool, layout_paths: list[str]) -> list[Item]:
+    """What the project at `root` holds, by kind, sorted by kind and then by path.
+
+    `layout_paths` are the paths the method's layout writes, as the project's config maps them; `inventory` is told
+    them, as `assess` is, so it needs no config of its own.
+    """
+    items: dict[str, Item] = {}
+    for path in project_files(root, in_git):
+        item = _item_of(root, path, layout_paths)
+        if item is not None:
+            items.setdefault(item.path, item)
+    if in_git:
+        hooks = hooks_folder(root)
+        if hooks.is_dir():
+            for hook in sorted(hooks.iterdir()):
+                if hook.is_file() and not hook.name.endswith(".sample"):
+                    path = shown(hook, root)
+                    items.setdefault(path, Item(path, "hooks", "a git hook, run by git itself"))
+    return sorted(items.values(), key=lambda item: (KINDS.index(item.kind), item.path))
+
+
+def _item_of(root: Path, path: str, layout_paths: list[str]) -> Item | None:
+    lower = path.lower()
+    parts = path.split("/")
+    name = parts[-1].lower()
+
+    for folder, what in _SKILL_FOLDERS.items():
+        if lower.startswith(folder + "/"):
+            return Item(_as_found(parts, folder), "skills", what)
+    for folder, what in _AGENT_FOLDERS.items():
+        if lower.startswith(folder + "/"):
+            return Item(_as_found(parts, folder), "agent", what)
+    if lower == _COPILOT:
+        return Item(path, "agent", "instructions for GitHub Copilot")
+    if name in _AGENT_FILES:
+        return Item(path, "agent", _AGENT_FILES[name])
+    if name == "agents.md":
+        text = read_text(root / path, root)
+        # An empty AGENTS.md says nothing to an agent; `init` writes its line into such a file.
+        return Item(path, "agent", "instructions for agents") if text and text.strip() else None
+    if name.endswith(".mdc"):
+        return Item(path, "agent", "rules for Cursor")
+
+    is_markdown = name.endswith(".md")
+    # A record of decisions is Markdown; a code module named `decisions` is not one.
+    for depth, folder in enumerate(parts[:-1]):
+        if is_markdown and folder.lower() in _DECISION_FOLDERS:
+            return Item("/".join(parts[: depth + 1]), "decisions", "a folder of decision records")
+
+    top = parts[0].lower()
+    if len(parts) > 1 and top in _SDD_FOLDERS:
+        return Item(parts[0], "sdd", _SDD_FOLDERS[top])
+    if len(parts) == 1 and name in _HOOK_FILES:
+        return Item(path, "hooks", _HOOK_FILES[name])
+    if len(parts) > 1 and top in _HOOK_FOLDERS:
+        return Item(parts[0], "hooks", _HOOK_FOLDERS[top])
+    for folder, what in _CI_FOLDERS.items():
+        if lower.startswith(folder + "/"):
+            return Item(_as_found(parts, folder), "ci", what)
+    if len(parts) == 1 and name in _CI_FILES:
+        return Item(path, "ci", _CI_FILES[name])
+
+    for layout in layout_paths:
+        if path == layout or path.startswith(layout + "/"):
+            return Item(layout, "keellay", "a path Keellay's layout writes")
+    if is_markdown:
+        return Item(path, "markdown", "Markdown: notes, documents, tasks or an agent's instructions")
+    return None
+
+
+def _as_found(parts: list[str], folder: str) -> str:
+    """The folder as the project spells it: `folder` is lowercase, the project's path may not be."""
+    return posixpath.join(*parts[: folder.count("/") + 1])

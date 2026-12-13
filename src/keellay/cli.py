@@ -16,6 +16,8 @@ from keellay.checks import run_checks
 from keellay.checks.source import Source, StagedFiles, WorkingTree, is_git_repository
 from keellay.checks.work import read_work
 from keellay.greenfield import CONSTITUTION_FILE, PRD_FILE, ExistingProject, InitError, NeedsConfirmation, init
+from keellay.inventory import inventory
+from keellay.listing import ListingError
 from keellay.method_files import method_dir
 from keellay.paths import CONFIG_FILE, DEFAULT_LEVEL, LEVELS, ConfigError, find_root, load_project
 from keellay.roles.scaffold import SUGGESTED_SKILLS, ScaffoldError, scaffold
@@ -104,6 +106,32 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
             EXIT_NOT_IMPLEMENTED: "low confidence: work has already begun, and init for an existing project is not "
             "built yet",
             EXIT_NEEDS_CONFIRMATION: "medium confidence: the owner must confirm, then run init --confirmed",
+        },
+    ),
+    ("inventory",): CommandHelp(
+        summary="List what an existing project holds that a process lives in, by kind; write nothing.",
+        description="List what the project holds that a process lives in, for moving an existing project onto the "
+        "method by the brownfield procedure: one item per file or folder, by kind. agent: an agent's instructions "
+        "or settings (CLAUDE.md, an AGENTS.md with text, .cursorrules, .claude, .cursor and the like). skills: an "
+        "agent's skills, commands or subagents (.claude/skills, .claude/commands, .claude/agents, .agents/skills). "
+        "decisions: a folder named adr or decisions that holds Markdown. sdd: another spec-driven tool's folder "
+        "(.specify, openspec, .kiro, .bmad-core, _bmad, _bmad-output, agent-os). hooks: git hooks where git runs "
+        "them, .pre-commit-config.yaml, lefthook, .husky. ci: .github/workflows, .circleci, .gitlab-ci.yml and "
+        "other pipelines at the root. keellay: a path the method's layout writes. markdown: any other Markdown.\n\n"
+        "It looks through the files git does not ignore, or outside git all but .git, node_modules, .venv and venv; "
+        "it never reads code and never writes. What the items are worth, and how to move the project, is the "
+        "agent's to judge with the owner, by procedures/brownfield.md in the method (keellay info: method_dir).",
+        fields={
+            "command": "inventory",
+            "status": "ok or error",
+            "root": "the project's root folder",
+            "found": "what the project holds, sorted by kind and then by path; each item has path, kind and what",
+            "message": "on error: what could not be read, and how to fix it",
+        },
+        exits={
+            EXIT_OK: "done",
+            EXIT_CONFIG_ERROR: f"git cannot list the files, a file or folder cannot be read, or the config is "
+            f"invalid; or {WRONG_ARGUMENT}",
         },
     ),
     ("info",): CommandHelp(
@@ -305,6 +333,29 @@ def _paths() -> int:
     return EXIT_OK
 
 
+def _inventory() -> int:
+    command = "inventory"
+    try:
+        project = load_project()
+        layout = [CONFIG_FILE.parent.as_posix()]
+        layout += [section.path for section in project.sections.values() if section.path is not None]
+        if project.roles.skills is not None:
+            layout.append(project.roles.skills)
+        found = inventory(project.root, is_git_repository(project.root), layout)
+    except (ConfigError, ListingError) as problem:
+        _emit({"command": command, "status": "error", "message": str(problem)})
+        return EXIT_CONFIG_ERROR
+    _emit(
+        {
+            "command": command,
+            "status": "ok",
+            "root": project.root.as_posix(),
+            "found": [item.to_json() for item in found],
+        }
+    )
+    return EXIT_OK
+
+
 def _roles_scaffold(args: argparse.Namespace) -> int:
     command = "roles scaffold"
     try:
@@ -482,6 +533,7 @@ def build_parser() -> argparse.ArgumentParser:
         "skills named after the role alone; by default taken from the project's name, or from the folder's when the "
         "name has no Latin letters or digits.",
     )
+    commands.add_parser("inventory", **_parser_args(("inventory",)))
     commands.add_parser("info", **_parser_args(("info",)))
     commands.add_parser("paths", **_parser_args(("paths",)))
     check = commands.add_parser("check", **_parser_args(("check",)))
@@ -528,6 +580,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "info":
         return _info()
+    if args.command == "inventory":
+        return _inventory()
     if args.command == "paths":
         return _paths()
     if args.command == "check":
