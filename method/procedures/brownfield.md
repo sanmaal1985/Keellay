@@ -57,8 +57,9 @@ What the inventory cannot judge is the agent's to read:
   a handoff note with decisions, agreements, the state of work and the story of the project gets a verdict per part,
   and what is left once the rest is converted is kept or archived. A folder of files alike (one task or one retro
   entry per file) is read through its index and a few of its files, and gets one verdict for all of them.
-- **An agent's settings for hooks.** Claude Code keeps its hooks in `.claude/settings.json`, listed only as the
-  `.claude` folder; other agents keep theirs in their own folders. A hook there may already do what a check of the
+- **An agent's settings for hooks.** Claude Code keeps its hooks in `.claude/settings.json` and
+  `.claude/settings.local.json`, often with the scripts they run beside them, listed only as the `.claude` folder;
+  other agents keep theirs in their own folders. A hook there may already do what a check of the
   method does, or conflict with one.
 - **Evidence over guesses.** Where the content does not settle a verdict, it is a question for the owner, with the
   options and one recommendation.
