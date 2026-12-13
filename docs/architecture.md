@@ -117,8 +117,8 @@ or from Keellay's catalogue of contracts, with the owner's yes. No role is free-
   missing; it reads no code and writes nothing. By [procedures/brownfield.md](../method/procedures/brownfield.md) the
   agent gives every artifact a verdict — keep, convert or archive — and every section a place — mapped in place or
   moved to the default — and shows it to the owner. **Nothing is written before the owner's yes.** The agent then
-  moves the project with the commands that exist, until `keellay inventory` misses nothing and `keellay check`
-  passes. Living specs start empty: a capability's spec appears with the first change that touches it, from the
+  moves the project with the commands that exist, until `keellay inventory` misses nothing, `keellay check`
+  passes and every item of the approved verdict is carried out. Living specs start empty: a capability's spec appears with the first change that touches it, from the
   standard level up. An existing project usually starts at the light level and moves up through an ADR.
 
 ### Role skills: rendered, filled, checked

@@ -32,8 +32,8 @@ EXIT_NEEDS_CONFIRMATION = 4
 
 EXISTING_PROJECT_NEXT = (
     "run keellay inventory for what the project holds and what the method expects of it, then follow the brownfield "
-    "procedure, procedures/brownfield.md in the method (keellay info: method_dir): give each artifact a verdict, "
-    "show it to the owner and move the project only after the owner's yes"
+    "procedure, procedures/brownfield.md in the method (keellay info: method_dir): give each artifact and section a "
+    "verdict, show it to the owner and move the project only after the owner's yes"
 )
 WRONG_ARGUMENT = "a wrong argument: the usage goes to standard error, with no JSON"
 

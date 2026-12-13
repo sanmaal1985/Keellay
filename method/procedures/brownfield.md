@@ -14,7 +14,8 @@ every file `init` would write (`templates/`).
 At its level, a project on the method has the parts `keellay inventory` lists under `target`: the config, the
 constitution and the line of `AGENTS.md` that points to it, the PRD and the indexes of its sections, the four core
 role skills, a `pre-commit` hook that runs `keellay check`, and from level standard the specs index and a CI workflow
-that runs it. The move is done when `missing` is empty and `keellay check` reports no finding.
+that runs it. The move is done when `missing` is empty, `keellay check` reports no finding and the approved verdict
+is carried out (4. Done).
 
 An existing project starts at level light unless the owner chooses another (`levels.md`): no living specs, no CI
 workflow. It moves up later through an ADR. `keellay inventory` measures against the level the config names, else
@@ -46,7 +47,8 @@ standard), one of:
 - **Map it in place**: the project already keeps that kind of artifact in a folder; `.keellay/config.toml` maps the
   section to it (`[sections]`, `adr = "docs/decisions"`), and its index is added there. An index the project already
   keeps under another name (`index.md`) converts into the method's, so the section has one, and whatever names the
-  old one (an agent's file, a hook) is pointed to the new.
+  old one (an agent's file, a hook) is pointed to the new. Links the templates make to a section's index (the
+  constitution's to the ADR index) are pointed to the mapped folder; `keellay check` reports any left behind.
 - **Move it to the default**: the section goes to its default path (`layout.md`), and what converts into it is
   written there.
 
@@ -99,6 +101,8 @@ each step to see what is still missing:
 
 ## 4. Done
 
-The move is done when `keellay inventory` misses nothing and `keellay check` reports no finding. Hand the result over
+The move is done when `keellay inventory` misses nothing, `keellay check` reports no finding and every item of the
+approved verdict has been carried out: the two commands see the target, not the verdict, so a note left unconverted
+or an agent's file left unwired is found only by going through the verdict item by item. Hand the result over
 to the owner: what was converted, mapped, moved and archived, and anything the owner still has to decide. Version
 control is usually there already; where it is not, ask as `procedures/role-generation.md` asks at its end.
