@@ -123,6 +123,18 @@ def test_a_file_inside_a_listed_folder_is_not_listed_again(capsys, project):
     assert found(capsys) == [(".claude", "agent"), (".claude/skills", "skills"), ("docs/adr", "decisions")]
 
 
+def test_another_tool_s_folder_holds_its_own_decisions(capsys, project):
+    put(project, "openspec/adr/0001-format.md")
+    put(project, "openspec/project.md")
+    put(project, ".claude/decisions/0001-model.md")
+    assert found(capsys) == [(".claude", "agent"), ("openspec", "sdd")]
+
+
+def test_the_layout_s_paths_are_matched_in_any_case(capsys, project):
+    put(project, "Docs/Changes/README.md")
+    assert found(capsys) == [("Docs/Changes", "keellay")]
+
+
 def test_the_project_s_own_decisions_come_before_the_section_keellay_would_use(capsys, project):
     put(project, "docs/adr/0001-database.md")
     assert found(capsys) == [("docs/adr", "decisions")]
@@ -275,6 +287,22 @@ def test_outside_git_a_folder_that_cannot_be_listed_is_an_error(capsys, outside_
     assert code == EXIT_CONFIG_ERROR
     assert out["status"] == "error"
     assert "locked" in out["message"] and "cannot be listed" in out["message"]
+
+
+def test_a_hooks_folder_that_cannot_be_listed_is_an_error(capsys, project, monkeypatch):
+    (project / ".git" / "hooks").mkdir(parents=True, exist_ok=True)
+    real_iterdir = Path.iterdir
+
+    def locked_iterdir(path):
+        if path.name == "hooks":
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", locked_iterdir)
+    code, out = run(capsys)
+    assert code == EXIT_CONFIG_ERROR
+    assert out["status"] == "error"
+    assert ".git/hooks" in out["message"] and "cannot be listed" in out["message"]
 
 
 def test_an_agents_md_that_is_not_utf8_is_an_error(capsys, project):

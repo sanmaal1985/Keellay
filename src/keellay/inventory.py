@@ -4,16 +4,17 @@ It gives the agent the verdict; how to move the project onto the method is the a
 procedure: Keellay reports and checks, the agent decides. It lists places by their names from a closed list, reads
 only an `AGENTS.md` to see whether it has text, never reads code and writes nothing.
 
-A file is given the first kind that claims it, in the order of `KINDS`, except that the layout's own paths come after
-every other process kind: a `docs/adr` of the project's own is its decisions before it is a section Keellay would
-use. A folder is one item, so the files in it are not listed again.
+A folder of kind `agent`, `skills` or `sdd` claims everything in it, an `adr` folder inside included, so a folder is
+one item and the files in it are not listed again. Any other file is given the first kind that claims it, in the
+order of `KINDS`: the layout's own paths come after every other process kind, so a `docs/adr` of the project's own is
+its decisions before it is a section Keellay would use.
 """
 
 import posixpath
 from dataclasses import dataclass
 from pathlib import Path
 
-from keellay.listing import hooks_folder, project_files, read_text, shown
+from keellay.listing import ListingError, hooks_folder, project_files, read_text, shown
 
 KINDS = ("agent", "skills", "decisions", "sdd", "hooks", "ci", "keellay", "markdown")
 
@@ -91,13 +92,22 @@ def inventory(root: Path, in_git: bool, layout_paths: list[str]) -> list[Item]:
         if item is not None:
             items.setdefault(item.path, item)
     if in_git:
-        hooks = hooks_folder(root)
-        if hooks.is_dir():
-            for hook in sorted(hooks.iterdir()):
-                if hook.is_file() and not hook.name.endswith(".sample"):
-                    path = shown(hook, root)
-                    items.setdefault(path, Item(path, "hooks", "a git hook, run by git itself"))
+        for hook in _git_hooks(root):
+            path = shown(hook, root)
+            items.setdefault(path, Item(path, "hooks", "a git hook, run by git itself"))
     return sorted(items.values(), key=lambda item: (KINDS.index(item.kind), item.path))
+
+
+def _git_hooks(root: Path) -> list[Path]:
+    """The hooks in the folder git runs them from, samples left out; none when that folder is not there."""
+    hooks = hooks_folder(root)
+    try:
+        if not hooks.is_dir():
+            return []
+        return sorted(hook for hook in hooks.iterdir() if hook.is_file() and not hook.name.endswith(".sample"))
+    except OSError as error:
+        # A hook nobody can see may still run on every commit, so the listing cannot go on without it.
+        raise ListingError(f"{shown(hooks, root)} cannot be listed ({error.strerror})") from error
 
 
 def _item_of(root: Path, path: str, layout_paths: list[str]) -> Item | None:
@@ -122,15 +132,17 @@ def _item_of(root: Path, path: str, layout_paths: list[str]) -> Item | None:
     if name.endswith(".mdc"):
         return Item(path, "agent", "rules for Cursor")
 
+    # Another tool's folder is one item with all it holds, its own `adr` folder included.
+    top = parts[0].lower()
+    if len(parts) > 1 and top in _SDD_FOLDERS:
+        return Item(parts[0], "sdd", _SDD_FOLDERS[top])
+
     is_markdown = name.endswith(".md")
     # A record of decisions is Markdown; a code module named `decisions` is not one.
     for depth, folder in enumerate(parts[:-1]):
         if is_markdown and folder.lower() in _DECISION_FOLDERS:
             return Item("/".join(parts[: depth + 1]), "decisions", "a folder of decision records")
 
-    top = parts[0].lower()
-    if len(parts) > 1 and top in _SDD_FOLDERS:
-        return Item(parts[0], "sdd", _SDD_FOLDERS[top])
     if len(parts) == 1 and name in _HOOK_FILES:
         return Item(path, "hooks", _HOOK_FILES[name])
     if len(parts) > 1 and top in _HOOK_FOLDERS:
@@ -142,8 +154,8 @@ def _item_of(root: Path, path: str, layout_paths: list[str]) -> Item | None:
         return Item(path, "ci", _CI_FILES[name])
 
     for layout in layout_paths:
-        if path == layout or path.startswith(layout + "/"):
-            return Item(layout, "keellay", "a path Keellay's layout writes")
+        if lower == layout.lower() or lower.startswith(layout.lower() + "/"):
+            return Item(_as_found(parts, layout), "keellay", "a path Keellay's layout writes")
     if is_markdown:
         return Item(path, "markdown", "Markdown: notes, documents, tasks or an agent's instructions")
     return None

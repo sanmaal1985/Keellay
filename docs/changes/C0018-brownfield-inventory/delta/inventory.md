@@ -39,14 +39,17 @@ and report status `ok` with `found`, one item for each file or folder below, eac
 - `keellay`: a path the method's layout writes, at the paths `.keellay/config.toml` gives or by default.
 - `markdown`: any other Markdown file, `README.md` included.
 
-A folder is one item, and a file inside a folder already listed is not listed again. A file two kinds name is given
-the first of them in the order above, so a project's own `docs/adr` is `decisions` though the layout would use it.
-Names are matched in any case. Code, and any file that is not Markdown and is not named above, is not listed; nor is
-an `AGENTS.md` git lists but the disk no longer has. The CLI shall exit with code 0.
+A folder is one item, and a file inside a folder already listed is not listed again: a folder of kind `agent`,
+`skills` or `sdd` holds all that is in it, an `adr` folder inside included. Any other file two kinds name is given the
+first of them in the order above, so a project's own `docs/adr` is `decisions` though the layout would use it. Names,
+and the paths of the layout, are matched in any case. Code, and any file that is not Markdown and is not named
+above, is not listed; nor is an `AGENTS.md` git lists but the disk no longer has. The CLI shall exit with code 0.
 
 Verified by: `tests/test_inventory.py::test_each_known_place_is_found_with_its_kind`,
 `tests/test_inventory.py::test_names_are_matched_in_any_case`,
 `tests/test_inventory.py::test_a_file_inside_a_listed_folder_is_not_listed_again`,
+`tests/test_inventory.py::test_another_tool_s_folder_holds_its_own_decisions`,
+`tests/test_inventory.py::test_the_layout_s_paths_are_matched_in_any_case`,
 `tests/test_inventory.py::test_the_project_s_own_decisions_come_before_the_section_keellay_would_use`,
 `tests/test_inventory.py::test_a_section_mapped_in_the_config_is_a_keellay_path`,
 `tests/test_inventory.py::test_code_is_not_listed`,
@@ -153,6 +156,7 @@ or is not UTF-8, `.keellay/config.toml` is invalid, or `--level` names no level,
 Verified by: `tests/test_inventory.py::test_git_that_cannot_list_the_files_is_an_error`,
 `tests/test_inventory.py::test_git_that_cannot_tell_where_the_hooks_are_is_an_error`,
 `tests/test_inventory.py::test_outside_git_a_folder_that_cannot_be_listed_is_an_error`,
+`tests/test_inventory.py::test_a_hooks_folder_that_cannot_be_listed_is_an_error`,
 `tests/test_inventory.py::test_an_agents_md_that_is_not_utf8_is_an_error`,
 `tests/test_inventory.py::test_an_agents_md_the_disk_refuses_to_read_is_an_error`,
 `tests/test_inventory.py::test_a_hook_that_cannot_be_read_is_an_error`,

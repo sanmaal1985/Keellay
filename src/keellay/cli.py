@@ -119,8 +119,9 @@ HELP: dict[tuple[str, ...], CommandHelp] = {
         "them, .pre-commit-config.yaml, lefthook, .husky. ci: .github/workflows, .circleci, .gitlab-ci.yml and "
         "other pipelines at the root. keellay: a path the method's layout writes. markdown: any other Markdown.\n\n"
         "It looks through the files git does not ignore, or outside git all but .git, node_modules, .venv and venv; "
-        "it never reads code and never writes. What the items are worth, and how to move the project, is the "
-        "agent's to judge with the owner, by procedures/brownfield.md in the method (keellay info: method_dir).",
+        "it reads no file but an AGENTS.md, to see whether it has text; it never reads code and never writes. What "
+        "the items are worth, and how to move the project, is the agent's to judge with the owner, by "
+        "procedures/brownfield.md in the method (keellay info: method_dir).",
         fields={
             "command": "inventory",
             "status": "ok or error",

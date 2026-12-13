@@ -27,7 +27,9 @@ def project_files(root: Path, in_git: bool) -> list[str]:
             check=False,
         )
         if listed.returncode != 0:
-            raise ListingError(f"git could not list the project's files: {listed.stderr.decode(errors='replace')}")
+            raise ListingError(
+                f"git could not list the project's files: {listed.stderr.decode(errors='replace').strip()}"
+            )
         return [path for path in listed.stdout.decode("utf-8", errors="replace").split("\0") if path]
     files = []
     for folder, subfolders, names in os.walk(root, onerror=_unreadable_folder):
