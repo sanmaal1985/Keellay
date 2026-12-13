@@ -17,7 +17,8 @@ role skills, a `pre-commit` hook that runs `keellay check`, and from level stand
 that runs it. The move is done when `missing` is empty and `keellay check` reports no finding.
 
 An existing project starts at level light unless the owner chooses another (`levels.md`): no living specs, no CI
-workflow. It moves up later through an ADR. Living specs start empty: a capability's spec appears with the first
+workflow. It moves up later through an ADR. `keellay inventory` measures against the level the config names, else
+light; `keellay inventory --level standard` shows what a higher level the owner considers would add. Living specs start empty: a capability's spec appears with the first
 change that touches it, never from reading the existing code.
 
 ## 1. The verdict
@@ -73,7 +74,8 @@ each step to see what is still missing:
   settings (`layout.md`, `templates/config.toml`); `keellay paths` shows where each section now resolves.
 - **Constitution and `AGENTS.md`.** Write the constitution by its format, from the evidence and the owner's answers;
   add the line of `templates/agents-line.txt` to `AGENTS.md`, creating it where missing and leaving the rest of an
-  existing one as it is.
+  existing one as it is. Where the project's agent reads its own file rather than `AGENTS.md` (Claude Code reads
+  `CLAUDE.md`), make that file load the constitution as the constitution format's Wiring section says.
 - **PRD, ideas and the indexes.** Write them by their formats, from `templates/`, with what converts into them.
 - **Roles.** Agree the skills folder with the owner first: until `[roles] skills` is set, the `roles` part has no path.
   Where the project already keeps skills in a folder, offer that one. Then run
