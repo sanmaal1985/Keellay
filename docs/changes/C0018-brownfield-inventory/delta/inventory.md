@@ -18,9 +18,10 @@ project's code.
 ### REQ-inventory-001: What the project holds, by kind
 
 When `keellay inventory` runs, the CLI shall look through the project's files, those git does not ignore in a git
-repository and all but `.git`, `node_modules`, `.venv` and `venv` outside one, plus the hooks in `.git/hooks` that are
-not samples, and report status `ok` with `found`, one item for each file or folder below, each with its `path`, its
-`kind` and `what` it is, sorted by kind in the order below and then by path:
+repository and all but `.git`, `node_modules`, `.venv` and `venv` outside one, plus, in a git repository, the hooks
+in the folder git runs them from (`.git/hooks`, a worktree's, or the one `core.hooksPath` names) that are not samples,
+and report status `ok` with `found`, one item for each file or folder below, each with its `path`, its `kind` and
+`what` it is, sorted by kind in the order below and then by path:
 
 - `agent`, an agent's instructions or settings: an `AGENTS.md` with any text; `CLAUDE.md`, `CLAUDE.local.md`,
   `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules` or `.github/copilot-instructions.md`; a `.mdc` file;
@@ -31,8 +32,8 @@ not samples, and report status `ok` with `found`, one item for each file or fold
 - `decisions`: a folder named `adr` or `decisions` that holds Markdown.
 - `sdd`, another spec-driven tool's files: a `.specify` (Spec Kit), `openspec` (OpenSpec), `.kiro` (Kiro),
   `.bmad-core`, `_bmad` or `_bmad-output` (BMAD) or `agent-os` (Agent OS) folder at the root.
-- `hooks`: a git hook in `.git/hooks` that is not a `.sample`; a `.pre-commit-config.yaml`, `lefthook.yml` or
-  `lefthook.yaml` file; a `.husky` folder.
+- `hooks`: a git hook in that folder that is not a `.sample`, at the path git gives; a `.pre-commit-config.yaml`,
+  `lefthook.yml` or `lefthook.yaml` file; a `.husky` folder.
 - `ci`: a `.github/workflows` or `.circleci` folder; a `.gitlab-ci.yml`, `azure-pipelines.yml`,
   `bitbucket-pipelines.yml` or `Jenkinsfile` file.
 - `keellay`: a path the method's layout writes, at the paths `.keellay/config.toml` gives or by default.
@@ -47,7 +48,8 @@ Verified by: `tests/test_inventory.py::test_each_known_place_is_found_with_its_k
 `tests/test_inventory.py::test_files_git_ignores_are_not_listed`,
 `tests/test_inventory.py::test_outside_git_other_projects_files_are_not_listed`,
 `tests/test_inventory.py::test_an_empty_agents_md_is_not_listed`,
-`tests/test_inventory.py::test_a_hook_sample_is_not_listed`
+`tests/test_inventory.py::test_a_hook_sample_is_not_listed`,
+`tests/test_inventory.py::test_hooks_are_found_where_git_runs_them`
 
 #### Scenario: a project with an agent's setup and its own decisions
 
@@ -80,8 +82,9 @@ parts that are not present, in the order of `target`. The parts, at every level 
 - `changes-index`, `adr-index` and `lessons-index`: `README.md` of those sections.
 - `roles`: the four core role skills, `SKILL.md` in the folders the role settings name, present when all four are
   there; its path is the skills folder, `null` when `[roles]` sets none.
-- `hook`: present when a git `pre-commit` hook, `.pre-commit-config.yaml`, `lefthook.yml`, `lefthook.yaml` or
-  `.husky/pre-commit` holds the text `keellay check`; its path is the first that does, or `.git/hooks/pre-commit`.
+- `hook`: present when the git `pre-commit` hook git runs, `.pre-commit-config.yaml`, `lefthook.yml`, `lefthook.yaml`
+  or `.husky/pre-commit` holds the text `keellay check`; its path is the first that does, or else the path git gives
+  for the `pre-commit` hook, `null` outside a git repository.
 - `ci`, at levels standard and strict: present when a file in `.github/workflows` or `.gitlab-ci.yml` holds the text
   `keellay check`; its path is the first that does, or `null`.
 
