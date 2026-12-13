@@ -39,17 +39,25 @@ and report status `ok` with `found`, one item for each file or folder below, eac
 - `keellay`: a path the method's layout writes, at the paths `.keellay/config.toml` gives or by default.
 - `markdown`: any other Markdown file, `README.md` included.
 
-A folder is one item, and a file inside a folder already listed is not listed again. Names are matched in any case.
-Code, and any file that is not Markdown and is not named above, is not listed. The CLI shall exit with code 0.
+A folder is one item, and a file inside a folder already listed is not listed again. A file two kinds name is given
+the first of them in the order above, so a project's own `docs/adr` is `decisions` though the layout would use it.
+Names are matched in any case. Code, and any file that is not Markdown and is not named above, is not listed; nor is
+an `AGENTS.md` git lists but the disk no longer has. The CLI shall exit with code 0.
 
 Verified by: `tests/test_inventory.py::test_each_known_place_is_found_with_its_kind`,
+`tests/test_inventory.py::test_names_are_matched_in_any_case`,
 `tests/test_inventory.py::test_a_file_inside_a_listed_folder_is_not_listed_again`,
+`tests/test_inventory.py::test_the_project_s_own_decisions_come_before_the_section_keellay_would_use`,
+`tests/test_inventory.py::test_a_section_mapped_in_the_config_is_a_keellay_path`,
 `tests/test_inventory.py::test_code_is_not_listed`,
 `tests/test_inventory.py::test_files_git_ignores_are_not_listed`,
 `tests/test_inventory.py::test_outside_git_other_projects_files_are_not_listed`,
 `tests/test_inventory.py::test_an_empty_agents_md_is_not_listed`,
+`tests/test_inventory.py::test_a_tracked_agents_md_deleted_from_disk_is_not_listed`,
 `tests/test_inventory.py::test_a_hook_sample_is_not_listed`,
-`tests/test_inventory.py::test_hooks_are_found_where_git_runs_them`
+`tests/test_inventory.py::test_hooks_are_found_where_git_runs_them`,
+`tests/test_inventory.py::test_a_project_with_an_agent_s_setup_and_its_own_decisions`,
+`tests/test_inventory.py::test_an_empty_project_lists_nothing`
 
 #### Scenario: a project with an agent's setup and its own decisions
 
@@ -143,8 +151,10 @@ or is not UTF-8, `.keellay/config.toml` is invalid, or `--level` names no level,
 `error` with a message that names the path or the value and exit with code 2.
 
 Verified by: `tests/test_inventory.py::test_git_that_cannot_list_the_files_is_an_error`,
+`tests/test_inventory.py::test_git_that_cannot_tell_where_the_hooks_are_is_an_error`,
 `tests/test_inventory.py::test_outside_git_a_folder_that_cannot_be_listed_is_an_error`,
 `tests/test_inventory.py::test_an_agents_md_that_is_not_utf8_is_an_error`,
+`tests/test_inventory.py::test_an_agents_md_the_disk_refuses_to_read_is_an_error`,
 `tests/test_inventory.py::test_a_hook_that_cannot_be_read_is_an_error`,
 `tests/test_inventory.py::test_an_invalid_config_is_an_error`,
 `tests/test_inventory.py::test_an_unknown_level_is_an_error`
