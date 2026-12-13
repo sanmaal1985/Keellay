@@ -116,6 +116,7 @@ Verified by: `tests/test_inventory.py::test_an_empty_project_misses_every_part_o
 `tests/test_inventory.py::test_outside_git_the_hook_has_no_path`,
 `tests/test_inventory.py::test_a_workflow_that_runs_the_check_is_present`,
 `tests/test_inventory.py::test_a_workflow_without_the_check_leaves_ci_missing`,
+`tests/test_inventory.py::test_a_section_in_a_neighbouring_repository_counts_there`,
 `tests/test_inventory.py::test_a_project_laid_down_by_init_misses_nothing`
 
 #### Scenario: an existing project before the move
@@ -166,6 +167,7 @@ Verified by: `tests/test_inventory.py::test_git_that_cannot_list_the_files_is_an
 `tests/test_inventory.py::test_an_agents_md_that_is_not_utf8_is_an_error`,
 `tests/test_inventory.py::test_an_agents_md_the_disk_refuses_to_read_is_an_error`,
 `tests/test_inventory.py::test_a_hook_that_cannot_be_read_is_an_error`,
+`tests/test_inventory.py::test_a_workflows_folder_that_cannot_be_listed_is_an_error`,
 `tests/test_inventory.py::test_an_invalid_config_is_an_error`,
 `tests/test_inventory.py::test_an_unknown_level_is_an_error`
 

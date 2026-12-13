@@ -467,6 +467,30 @@ def test_a_workflow_without_the_check_leaves_ci_missing(capsys, project):
     assert "ci" in run(capsys, "--level", "standard")[1]["missing"]
 
 
+def test_a_workflows_folder_that_cannot_be_listed_is_an_error(capsys, project, monkeypatch):
+    put(project, ".github/workflows/build.yml")
+    real_iterdir = Path.iterdir
+
+    def locked_iterdir(path):
+        if path.name == "workflows":
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", locked_iterdir)
+    code, out = run(capsys, "--level", "standard")
+    assert code == EXIT_CONFIG_ERROR
+    assert ".github/workflows" in out["message"] and "cannot be listed" in out["message"]
+
+
+def test_a_section_in_a_neighbouring_repository_counts_there(capsys, project):
+    # A project may keep a section in a repository beside it; its part is present when the file is there.
+    put(project.parent, "specs-repo/docs/specs/README.md")
+    put(project, ".keellay/config.toml", '[sections]\nspecs = "../specs-repo/docs/specs"\n')
+    specs = parts(run(capsys, "--level", "standard")[1])["specs-index"]
+    assert specs["path"] == "../specs-repo/docs/specs/README.md"
+    assert specs["present"] is True
+
+
 @pytest.mark.parametrize("level", ["light", "standard", "strict"])
 def test_a_project_laid_down_by_init_misses_nothing(capsys, project, level):
     assert main(["init", "--level", level]) == 0
